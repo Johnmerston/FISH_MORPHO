@@ -1,0 +1,40 @@
+{
+  "measurements": [
+    { "id": "TL", "name": "Total length", "def": "Snout tip to farthest caudal-fin tip", "pnames": ["snout tip", "farthest caudal-fin tip"] },
+    { "id": "SL", "name": "Standard length", "def": "Snout tip to posterior end of the hypural plate (caudal-fin base)", "pnames": ["snout tip", "hypural plate end"] },
+    { "id": "FL", "name": "Fork length", "def": "Snout tip to deepest point of the caudal-fin fork", "pnames": ["snout tip", "deepest point of tail fork"] },
+    { "id": "HL", "name": "Head length", "def": "Snout tip to posterior edge of the operculum (gill cover)", "pnames": ["snout tip", "posterior edge of operculum"] },
+    { "id": "BD", "name": "Body depth", "def": "Dorsal to ventral at the deepest point of the body", "pnames": ["dorsal profile", "ventral profile"] },
+    { "id": "ED", "name": "Eye diameter", "def": "Horizontal diameter of the eye", "pnames": ["front edge of eye", "back edge of eye"] },
+    { "id": "CPL", "name": "Caudal peduncle length", "def": "Posterior end of anal-fin base to caudal-fin base", "pnames": ["anal-fin base end", "caudal-fin base"] },
+    { "id": "CPD", "name": "Caudal peduncle depth", "def": "Vertical depth at the narrowest point of the peduncle", "pnames": ["dorsal edge of peduncle", "ventral edge of peduncle"] }
+  ],
+  "fish": [
+    {
+      "id": "silver",
+      "name": "Silver roach - test specimen",
+      "image": "assets/img/silver-fish.png",
+      "w": 1863,
+      "h": 844,
+      "answerKey": {
+        "TL": [{ "x": 35, "y": 481 }, { "x": 1832, "y": 177 }],
+        "SL": [{ "x": 35, "y": 481 }, { "x": 1535, "y": 425 }],
+        "FL": [{ "x": 35, "y": 481 }, { "x": 1706, "y": 392 }],
+        "HL": [{ "x": 35, "y": 481 }, { "x": 401, "y": 479 }],
+        "BD": [{ "x": 775, "y": 197 }, { "x": 775, "y": 704 }],
+        "ED": [{ "x": 130, "y": 456 }, { "x": 227, "y": 456 }],
+        "CPL": [{ "x": 1394, "y": 520 }, { "x": 1535, "y": 425 }],
+        "CPD": [{ "x": 1470, "y": 330 }, { "x": 1470, "y": 519 }]
+      }
+    },
+    {
+      "id": "tilapia",
+      "name": "Nile tilapia",
+      "image": "assets/img/tilapia.png",
+      "w": 1536,
+      "h": 1024,
+      "note": "no answer key yet - set landmarks in TEACHER mode",
+      "answerKey": {}
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morphometrics Lab</title>
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">MORPHOMETRICS LAB</span>
+    <span class="brand-sub">fish landmark measurement trainer</span>
+  </div>
+  <div class="topbar-controls">
+    <label class="ctl">SPECIMEN
+      <select id="fishSelect" aria-label="Select specimen"></select>
+    </label>
+    <div class="score mono" id="scoreBox">--/--</div>
+    <button class="btn" id="refBtn">REFERENCE</button>
+    <button class="btn" id="modeBtn">TEACHER</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>MEASUREMENTS</h2>
+      <span class="mono dim" id="armedLabel">IDLE</span>
+    </div>
+
+    <table class="meas-table">
+      <thead>
+        <tr><th>ID</th><th>TRAIT</th><th class="num">PX</th><th class="st">ST</th></tr>
+      </thead>
+      <tbody id="measBody"></tbody>
+    </table>
+
+    <div class="block">
+      <div class="block-title">TEST SETTINGS</div>
+      <label class="row-ctl">TOLERANCE
+        <select id="tolSel">
+          <option value="strict">STRICT &plusmn;2% / 2%</option>
+          <option value="normal" selected>NORMAL &plusmn;5% / 4%</option>
+          <option value="lenient">LENIENT &plusmn;10% / 8%</option>
+        </select>
+      </label>
+      <label class="row-ctl"><input type="checkbox" id="revealChk" checked> REVEAL KEY AFTER ATTEMPT</label>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="clearBtn">CLEAR [ESC]</button>
+      <button class="btn" id="resetBtn">RESET PROGRESS</button>
+    </div>
+
+    <div class="block teacher-block" id="teacherBox" hidden>
+      <div class="block-title">TEACHER &mdash; ANSWER KEY</div>
+      <div class="mono small dim" id="teacherStatus"></div>
+      <div class="btn-row inline">
+        <button class="btn" id="copyKeyBtn">COPY KEY JSON</button>
+        <button class="btn" id="dlKeyBtn">DOWNLOAD fish.json</button>
+        <button class="btn" id="pinBtn">CHANGE PIN</button>
+        <button class="btn danger" id="discardKeyBtn">DISCARD LOCAL EDITS</button>
+      </div>
+      <div class="mono small dim">local edits override the published key. paste the copied JSON into data/fish.json to publish for everyone.</div>
+    </div>
+  </section>
+
+  <section class="panel stage-panel">
+    <div class="prompt mono" id="promptBar">loading&hellip;</div>
+    <div class="stage" id="stage">
+      <img id="fishImg" alt="fish specimen">
+      <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="loupe" id="loupe"></div>
+    </div>
+    <div class="readout"><pre id="readout" class="mono">loading data/fish.json&hellip;</pre></div>
+  </section>
+
+</main>
+
+<div class="modal" id="refModal" hidden>
+  <div class="modal-bar">
+    <span class="mono">MEASUREMENT REFERENCE</span>
+    <button class="btn" id="refClose">CLOSE</button>
+  </div>
+  <div class="modal-body">
+    <img src="assets/img/reference-diagram.png" alt="Fish morphometrics measurement reference diagram">
+  </div>
+</div>
+
+<div class="toast mono" id="toast" hidden></div>
+
+<script src="assets/js/app.js" defer></script>
+</body>
+</html>
