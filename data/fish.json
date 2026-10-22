@@ -1,8 +1,8 @@
 {
   "measurements": [
-    { "id": "TL", "name": "Total length", "def": "Snout tip to farthest caudal-fin tip", "pnames": ["snout tip", "farthest caudal-fin tip"] },
-    { "id": "SL", "name": "Standard length", "def": "Snout tip to posterior end of the hypural plate (caudal-fin base)", "pnames": ["snout tip", "hypural plate end"] },
-    { "id": "FL", "name": "Fork length", "def": "Snout tip to deepest point of the caudal-fin fork", "pnames": ["snout tip", "deepest point of tail fork"] },
+    { "id": "TL", "name": "Total length", "def": "Snout tip to farthest caudal-fin tip (horizontal)", "pnames": ["snout tip", "farthest caudal-fin tip"], "horizontal": true },
+    { "id": "SL", "name": "Standard length", "def": "Snout tip to posterior end of the hypural plate (caudal-fin base) (horizontal)", "pnames": ["snout tip", "hypural plate end"], "horizontal": true },
+    { "id": "FL", "name": "Fork length", "def": "Snout tip to deepest point of the caudal-fin fork (horizontal)", "pnames": ["snout tip", "deepest point of tail fork"], "horizontal": true },
     { "id": "HL", "name": "Head length", "def": "Snout tip to posterior edge of the operculum (gill cover)", "pnames": ["snout tip", "posterior edge of operculum"] },
     { "id": "BD", "name": "Body depth", "def": "Dorsal to ventral at the deepest point of the body", "pnames": ["dorsal profile", "ventral profile"] },
     { "id": "ED", "name": "Eye diameter", "def": "Horizontal diameter of the eye", "pnames": ["front edge of eye", "back edge of eye"] },

@@ -80,7 +80,6 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-  function pad2(n) { return String(n).padStart(2, "0"); }
   function fnum(n) { return Math.round(n).toLocaleString("en-US"); }
   function meas(id) { return data.measurements.find(m => m.id === id); }
   function esc(s) {
@@ -156,24 +155,30 @@
   }
 
   function grade() {
+    const m = meas(active);
     const k = key[active];
-    const direct = [dist(pts[0], k[0]), dist(pts[1], k[1])];
-    const rev = [dist(pts[0], k[1]), dist(pts[1], k[0])];
+    const flat = !!m.horizontal;
+    const adist = (a, b) => flat ? Math.abs(a.x - b.x) : dist(a, b);
+    const direct = [adist(pts[0], k[0]), adist(pts[1], k[1])];
+    const rev = [adist(pts[0], k[1]), adist(pts[1], k[0])];
     const useRev = rev[0] + rev[1] < direct[0] + direct[1];
     const d = useRev ? rev : direct;
-    const trueLen = dist(k[0], k[1]);
-    const measLen = dist(pts[0], pts[1]);
+    const trueLen = adist(k[0], k[1]);
+    const measLen = adist(pts[0], pts[1]);
     const lenErr = trueLen > 0 ? Math.abs(measLen - trueLen) / trueLen * 100 : 0;
     const t = tols(trueLen);
     const pass = d[0] <= t.lm && d[1] <= t.lm && lenErr <= t.len;
+    const lmTerm = Math.max(0, 1 - (d[0] + d[1]) / (4 * t.lm));
+    const lenTerm = Math.max(0, 1 - lenErr / (2 * t.len));
+    const score = Math.round(10 * (0.6 * lmTerm + 0.4 * lenTerm) * 10) / 10;
     const prev = prog[active] || {};
     prog[active] = {
       pass: pass || !!prev.pass,
-      attempts: (prev.attempts || 0) + 1,
-      px: pass ? measLen : (prev.px || 0)
+      score: Math.max(prev.score || 0, score),
+      attempts: (prev.attempts || 0) + 1
     };
     lsSet(LS.prog(fish.id), prog);
-    return { pass, d, lm: t.lm, lenTol: t.len, lenErr, trueLen, measLen, rev: useRev };
+    return { pass, d, lm: t.lm, lenTol: t.len, lenErr, trueLen, measLen, rev: useRev, score, flat };
   }
 
   function toImg(e) {
@@ -268,11 +273,12 @@
       const st = teacher
         ? (has ? "SET" : "--")
         : (p ? (p.pass ? "OK" : "XX") : "--");
-      const px = p && p.px ? fnum(p.px) : "";
+      let sc = "";
+      if (!teacher && p) sc = p.score != null ? p.score.toFixed(1) : (p.pass ? "10.0" : "");
       tr.innerHTML =
         '<td class="m-id">' + esc(m.id) + "</td>" +
         '<td class="m-name">' + esc(m.name) + "</td>" +
-        '<td class="m-px">' + px + "</td>" +
+        '<td class="m-sc">' + sc + "</td>" +
         '<td class="m-st st">' + st + "</td>";
       tr.addEventListener("click", () => arm(m.id));
       els.measBody.appendChild(tr);
@@ -283,11 +289,17 @@
     if (!ready || !fish) { els.board.innerHTML = ""; return; }
     let s = "";
     const m = active ? meas(active) : null;
+    const flat = !!(m && m.horizontal);
     const showKey = !!(m && key[m.id] && (teacher || (result && reveal)));
     if (showKey) {
       const k = key[m.id];
-      s += '<line x1="' + k[0].x + '" y1="' + k[0].y + '" x2="' + k[1].x + '" y2="' + k[1].y +
+      const ky = flat ? k[0].y : k[1].y;
+      s += '<line x1="' + k[0].x + '" y1="' + k[0].y + '" x2="' + k[1].x + '" y2="' + ky +
         '" stroke="' + KEYC + '" stroke-width="3" stroke-dasharray="12 8"/>';
+      if (flat) {
+        s += '<line x1="' + k[1].x + '" y1="' + ky + '" x2="' + k[1].x + '" y2="' + k[1].y +
+          '" stroke="' + KEYC + '" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>';
+      }
       s += '<circle cx="' + k[0].x + '" cy="' + k[0].y + '" r="9" fill="none" stroke="' + KEYC + '" stroke-width="2.5"/>';
       s += '<circle cx="' + k[1].x + '" cy="' + k[1].y + '" r="9" fill="none" stroke="' + KEYC + '" stroke-width="2.5"/>';
     }
@@ -295,13 +307,18 @@
       const shown = teacher ? kDraft : pts;
       const previewFrom = shown.length === 1 ? shown[0] : null;
       if (previewFrom && hover) {
-        s += '<line x1="' + previewFrom.x + '" y1="' + previewFrom.y + '" x2="' + hover.x + '" y2="' + hover.y +
+        s += '<line x1="' + previewFrom.x + '" y1="' + previewFrom.y + '" x2="' + hover.x + '" y2="' + (flat ? previewFrom.y : hover.y) +
           '" stroke="' + ACC + '" stroke-width="2.5" stroke-dasharray="7 6" opacity="0.85"/>';
       }
       if (shown.length >= 2) {
         const lineCol = teacher ? ACC : (result ? (result.pass ? OKC : BADC) : ACC);
-        s += '<line x1="' + shown[0].x + '" y1="' + shown[0].y + '" x2="' + shown[1].x + '" y2="' + shown[1].y +
+        const y2 = flat ? shown[0].y : shown[1].y;
+        s += '<line x1="' + shown[0].x + '" y1="' + shown[0].y + '" x2="' + shown[1].x + '" y2="' + y2 +
           '" stroke="' + lineCol + '" stroke-width="3.5"/>';
+        if (flat) {
+          s += '<line x1="' + shown[1].x + '" y1="' + y2 + '" x2="' + shown[1].x + '" y2="' + shown[1].y +
+            '" stroke="' + lineCol + '" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>';
+        }
       }
       shown.forEach((p, i) => {
         let col = ACC;
@@ -312,7 +329,7 @@
       });
       if (shown.length >= 2) {
         const mx = (shown[0].x + shown[1].x) / 2;
-        const my = (shown[0].y + shown[1].y) / 2;
+        const my = (flat ? shown[0].y : (shown[0].y + shown[1].y) / 2);
         const col = teacher ? ACC : (result ? (result.pass ? OKC : BADC) : ACC);
         s += '<text x="' + mx + '" y="' + (my - 16) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + col +
           '" font-family="ui-monospace,monospace" stroke="#fff" stroke-width="6" paint-order="stroke">' + esc(m.id) + "</text>";
@@ -347,13 +364,13 @@
     if (!ready || !fish) return;
     const lines = [];
     const keyed = data.measurements.filter(m => key[m.id]).length;
-    const passed = data.measurements.filter(m => key[m.id] && prog[m.id] && prog[m.id].pass).length;
 
     if (!active) {
       lines.push('<span class="k">READY  </span><span class="v">' + esc(fish.name) + "</span>");
       lines.push('<span class="k">image  </span><span class="v">' + els.fishImg.naturalWidth + " x " + els.fishImg.naturalHeight + " px</span>");
       lines.push('<span class="k">key    </span><span class="v">' + keyed + "/" + data.measurements.length + " measurements keyed</span>");
-      lines.push('<span class="k">passed </span><span class="v">' + passed + "/" + keyed + "</span>");
+      const total = keyed ? data.measurements.reduce((s, m) => s + ((key[m.id] && prog[m.id] && prog[m.id].score) || 0), 0) : 0;
+      lines.push('<span class="k">grade  </span><span class="v">' + (keyed ? Math.round(100 * total / (10 * keyed)) + "/100" : "--") + "</span>");
       if (fish.note) lines.push('<span class="k">note   </span><span class="v dim">' + esc(fish.note) + "</span>");
       if (!teacher && keyed === 0) lines.push("");
       if (!teacher && keyed === 0) lines.push('<span class="bad">no answer key for this specimen - teacher must set landmarks first</span>');
@@ -390,7 +407,7 @@
       if (pts.length === 0) {
         lines.push("click point 1/2: <b>" + esc(m.pnames[0]) + "</b>");
       } else {
-        lines.push('<span class="k">point 1</span><span class="v"> (' + fnum(pts[0].x) + ", " + fnum(pts[0].y) + ")  " + esc(m.pnames[0]) + "</span>");
+        lines.push('<span class="k">placed  </span><span class="v">' + esc(m.pnames[0]) + "</span>");
         lines.push("click point 2/2: <b>" + esc(m.pnames[1]) + "</b>");
       }
       lines.push("");
@@ -407,25 +424,25 @@
       ? '<span class="ok">RESULT PASS</span>'
       : '<span class="bad">RESULT FAIL</span>';
     lines.push(verdict + '<span class="k">  </span><span class="v">' + esc(m.id) + " - " + esc(m.name) + "</span>");
-    lines.push('<span class="k">measured </span><span class="v">' + r.measLen.toFixed(1) + " px</span>");
-    lines.push('<span class="k">expected </span><span class="v">' + r.trueLen.toFixed(1) + " px</span>");
-    lines.push('<span class="k">delta    </span><span class="v">' + (r.lenErr >= 0 ? "+" : "") + r.lenErr.toFixed(2) +
-      " %</span><span class=\"k\">   limit </span><span class=\"v\">" + r.lenTol.toFixed(1) + " %</span>" +
-      (r.lenErr <= r.lenTol ? '  <span class="ok">OK</span>' : '  <span class="bad">FAIL</span>'));
+    lines.push('<span class="k">score   </span><span class="v hi">' + r.score.toFixed(1) + " / 10</span>" +
+      '<span class="k">   best </span><span class="v">' + (prog[active].score || 0).toFixed(1) + " / 10</span>");
     r.d.forEach((d, i) => {
-      lines.push('<span class="k">landmark ' + (i + 1) + '</span><span class="v"> ' + fnum(d) + " px  " + esc(names[i]) +
-        '</span><span class="k">   limit </span><span class="v">' + fnum(r.lm) + " px</span>" +
-        (d <= r.lm ? '  <span class="ok">OK</span>' : '  <span class="bad">FAIL</span>'));
+      lines.push('<span class="k">landmark ' + (i + 1) + '</span><span class="v"> ' +
+        (d <= r.lm ? '<span class="ok">OK  </span>' : '<span class="bad">FAIL</span>') + "  " + esc(names[i]) + "</span>");
     });
+    lines.push('<span class="k">length   </span><span class="v">' +
+      (r.lenErr <= r.lenTol ? '<span class="ok">OK  </span>' : '<span class="bad">FAIL</span>') +
+      "  within tolerance</span>");
     if (!r.pass) lines.push("");
     if (!r.pass) lines.push('<span class="k">dashed gray line = correct measurement</span>');
     els.readout.innerHTML = lines.join("\n");
   }
 
   function renderScore() {
-    const keyed = data.measurements.filter(m => key[m.id]).length;
-    const passed = data.measurements.filter(m => key[m.id] && prog[m.id] && prog[m.id].pass).length;
-    els.scoreBox.textContent = pad2(passed) + "/" + pad2(keyed);
+    const keyedM = data.measurements.filter(m => key[m.id]);
+    if (!keyedM.length) { els.scoreBox.textContent = "--/100"; return; }
+    const total = keyedM.reduce((s, m) => s + ((prog[m.id] && prog[m.id].score) || 0), 0);
+    els.scoreBox.textContent = Math.round(100 * total / (10 * keyedM.length)) + "/100";
   }
 
   function renderArmedLabel() {

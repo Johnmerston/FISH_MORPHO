@@ -25,9 +25,11 @@ morphometrics-lab/
 
 ## Grading
 
-- Both landmarks must land within tolerance of the key points **and** the measured length must fall within the length tolerance.
+- Every keyed measurement is worth **10 points**; the overall grade is `100 × Σ best / (10 × keyed)` shown as e.g. `86/100`.
+- Per attempt: `score = 10 × (0.6 × lmTerm + 0.4 × lenTerm)` where `lmTerm` fades with landmark error and `lenTerm` fades with length error; both reach 0 at twice the tolerance. The best attempt per measurement sticks.
+- TL / SL / FL are graded as **horizontal projections** (`|x₂−x₁|`) with the line drawn flat at 180°, matching the reference diagram; all other measurements use straight-line distance.
 - Click order is irrelevant (either endpoint may be clicked first).
-- A pass is sticky for the attempt; tolerance presets: strict / normal / lenient (editable in TEACHER mode).
+- Tolerance presets: strict / normal / lenient (editable in TEACHER mode) set the error scale.
 
 ## Teacher mode
 
