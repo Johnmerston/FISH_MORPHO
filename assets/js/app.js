@@ -420,7 +420,7 @@
 
     if (teacher) {
       lines.push('<span class="k">KEY EDIT</span><span class="v hi"> ' + esc(m.id) + " - " + esc(m.name) + "</span>");
-      lines.push('<span class="k">def    </span><span class="v">' + esc(m.def) + "</span>");
+      lines.push('<span class="k">def    </span><span class="v">' + esc(m.def || "") + "</span>");
       lines.push("");
       if (key[m.id]) {
         const tl = dist(key[m.id][0], key[m.id][1]);
@@ -440,7 +440,7 @@
 
     if (!result) {
       lines.push('<span class="k">ARMED  </span><span class="v hi">' + esc(m.id) + " - " + esc(m.name) + "</span>");
-      lines.push('<span class="k">def    </span><span class="v">' + esc(m.def) + "</span>");
+      lines.push('<span class="k">def    </span><span class="v">' + esc(m.def || "") + "</span>");
       lines.push("");
       if (pts.length === 0) {
         lines.push("click point 1/2: <b>" + esc(m.pnames[0]) + "</b>");
@@ -617,7 +617,7 @@
       renderTraitEditor();
       return;
     }
-    if (newId === oldId) return;
+    if (newId === oldId) { renderTraitEditor(); return; }
     if (data.measurements.some(x => x !== m && x.id === newId)) {
       toast("measurement id " + newId + " already exists");
       renderTraitEditor();
@@ -1485,6 +1485,10 @@
         if (m) arm(m.id);
       }
     });
+
+    window.addEventListener("beforeunload", () => {
+      if (data && draftMode) lsSet(LS.draft, data);
+    });
   }
 
   /* ---------- init ---------- */
@@ -1514,16 +1518,6 @@
     if (!data.fish) data.fish = [];
     data.fish.forEach(f => { if (!f.answerKey || typeof f.answerKey !== "object") f.answerKey = {}; });
 
-    // migrate any pre-draft local key edits into the data model
-    data.fish.forEach(f => {
-      const old = lsGet(LS.key(f.id), null);
-      if (old && typeof old === "object") {
-        Object.assign(f.answerKey, old);
-        lsDel(LS.key(f.id));
-      }
-    });
-    lsDel(LS.oldPin);
-
     // restore uploaded images
     try {
       const recs = await idbAll();
@@ -1541,9 +1535,25 @@
     // restore draft
     const d = lsGet(LS.draft, null);
     if (d && Array.isArray(d.measurements) && Array.isArray(d.fish) && d.fish.length) {
-      d.fish.forEach(f => { if (!f.answerKey || typeof f.answerKey !== "object") f.answerKey = {}; });
       data = d;
       draftMode = true;
+    }
+
+    // migrate any pre-draft local key edits into the active data model
+    let migrated = false;
+    data.fish.forEach(f => {
+      if (!f.answerKey || typeof f.answerKey !== "object") f.answerKey = {};
+      const old = lsGet(LS.key(f.id), null);
+      if (old && typeof old === "object") {
+        Object.assign(f.answerKey, old);
+        lsDel(LS.key(f.id));
+        migrated = true;
+      }
+    });
+    lsDel(LS.oldPin);
+    if (migrated) {
+      draftMode = true;
+      if (!lsSet(LS.draft, data)) toast("could not save recovered local keys - export now");
     }
 
     rebuildFishSelect();
