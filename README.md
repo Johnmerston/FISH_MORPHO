@@ -21,7 +21,17 @@ morphometrics-lab/
   assets/css/main.css
   assets/js/app.js
   assets/img/              fish photographs + reference diagram
+  tools/marker.html        offline grid-marker reference tool
 ```
+
+## Student workflow
+
+1. Pick a specimen from **SPECIMEN**.
+2. Enter your name in **STUDENT** (it is printed on downloaded reports and remembered by the browser).
+3. Click a measurement row (or press keys `1`–`8`), then click its two landmarks.
+4. **REPORT ↓** downloads a PNG report: your name, the fish photo with every graded marking (student lines plus the correct key when reveal is on), and a measurement/score table.
+
+Only measurements enabled for the selected specimen are listed; the grade denominator uses the enabled measurements that have a key.
 
 ## Grading
 
@@ -33,27 +43,70 @@ morphometrics-lab/
 
 ## Teacher mode
 
-Click the TEACHER button in the top bar and enter the PIN (default `1234` — change it).
+Click the **TEACHER** button in the top bar and enter the PIN. **Default PIN: `Forget@GIT123`**.
 
-- Click two points on the image to set the key for the currently selected measurement.
-- Edits are stored in the browser's localStorage and override the published `fish.json`.
-- `COPY KEY JSON` — copies the current fish's answer key for pasting into `fish.json`.
-- `DOWNLOAD fish.json` — downloads a full updated `fish.json` to commit back to the repo.
-- `DISCARD LOCAL EDITS` — reverts to the published file.
-- `CHANGE PIN` — sets a new PIN (3+ characters, stored in localStorage).
+The password is stored in the browser (`ml.pin2`). If a PIN is lost, clear `ml.pin2` in DevTools → Application → Local Storage and the default is used again.
 
-To calibrate a fish with an empty key (e.g. the tilapia): open TEACHER mode, select the fish, click through all 8 measurements, then `DOWNLOAD fish.json` and commit it.
+Teacher mode adds four tabs:
+
+### MEASUREMENTS
+The graded table. Selecting a row arms it; clicking two points sets that measurement's key for the current specimen. `COPY KEY JSON` copies the current key.
+
+### TRAITS
+Global measurement definitions — add, edit, delete, reorder. Order sets the `1`–`8` shortcuts.
+
+- `id` is a short uppercase code (1–8 letters/digits/underscore).
+- Renaming an ID migrates existing keys and progress for every specimen.
+- Deleting a measurement removes its keys from every specimen after confirmation.
+- `HORIZ` marks a measurement as a horizontal projection (TL/SL/FL style).
+- Adding a measurement makes it visible on all specimens; it stays unkeyed until you set it.
+
+### SPECIMENS
+- **UPLOAD IMAGE…** (or drag an image onto the stage) adds a specimen. The image is stored as-is, its pixel dimensions are read automatically, and `image` is set to `assets/img/<slug>.<ext>`.
+- Edit the display name and note; the ID is fixed.
+- Tick **VISIBLE MEASUREMENTS** to hide traits that do not apply to this specimen (e.g. `FL` on a rounded-tail fish). Hidden keys are kept in the file.
+- **DELETE SPECIMEN** removes it from the exported JSON; an image already published stays in the repo and can be deleted separately.
+
+### EXPORT
+- **DOWNLOAD ZIP** — one file containing `data/fish.json` plus every newly uploaded image under `assets/img/`. This is the hand-off file.
+- **DOWNLOAD fish.json** — JSON only.
+- **RESET DRAFT** — discards unpublished edits and uploaded images, then reloads the published data.
+
+Workflow: author in TEACHER mode → `DOWNLOAD ZIP` → save it into `J:\BOREDOM\MORPHOMETRIC PROJECT\` → the agent unpacks it, validates, commits and pushes. After the commit is live, use **RESET DRAFT** so the browser stops overriding the published file.
+
+Drafts (measurement list, per-fish traits, keys, names) are autosaved to `localStorage`; uploaded image bytes are kept in IndexedDB, so a refresh does not lose the session.
+
+## `data/fish.json`
+
+`measurements` is the global ordered list. Each specimen carries:
+
+- `id`, `name`, `image`, `w`, `h`
+- `answerKey`: `{ "TL": [{x,y},{x,y}], ... }` in native image pixels
+- `traits` (optional): enabled measurement IDs; omitted means all are visible
+- `note` (optional)
+
+`_new` is an internal draft marker for uploaded specimens and is stripped on export.
+
+## Grid marker tool (offline reference)
+
+Double-click `tools/marker.html` — no server or install needed (works from `file://`).
+
+- **LOAD IMAGE** (or drop a file) → coordinate grid overlay with labeled major lines
+- **Click** = place a numbered marker; X/Y readings appear live in the status bar and table; add labels (e.g. `snout tip`)
+- **WHEEL** = zoom at cursor, **DRAG** = pan
+- **PAIR MODE** + two marker clicks = define a measurement (e.g. `TL`) with a dashed connector
+- **EXPORT PNG** — full-resolution image with grid, numbered markers and pair lines
+- **COPY FOR AI** — text report of all marker coordinates and pairs
+- **COPY JSON** — machine-readable coordinates
+- **OPEN EXISTING SPECIMEN** — quick-loads the repo's fish images
 
 ## Deploy to GitHub Pages
 
 ```
 cd morphometrics-lab
-git init
 git add .
 git commit -m "Morphometrics lab"
-git branch -M main
-git remote add origin https://github.com/<you>/<repo>.git
-git push -u origin main
+git push
 ```
 
-On GitHub: Settings → Pages → Source: `Deploy from a branch`, Branch: `main` / root. Wait for the deployment; the site appears at `https://<you>.github.io/<repo>/`.
+The repo is configured to publish `main` at the repository root. The site appears at `https://<you>.github.io/<repo>/`.

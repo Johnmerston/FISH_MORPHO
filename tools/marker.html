@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid Marker — Morphometrics Lab</title>
+<style>
+:root{
+  --ink:#141414; --ink2:#666; --dim:#8a8a8a; --line:#d9d9d9; --line2:#ececec;
+  --accent:#0e7490; --ok:#15803d; --bad:#b91c1c; --panel:#fafafa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:13px/1.45 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:#fff;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:1px}
+.brand span{color:var(--dim);font-weight:400;letter-spacing:0;margin-left:8px;font-size:11px}
+.btn{border:1px solid var(--line);background:#fff;padding:5px 10px;font-family:var(--mono);font-size:11px;cursor:pointer;letter-spacing:.5px}
+.btn:hover{border-color:var(--ink2)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad)}
+.ctl{font-family:var(--mono);font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.ctl input[type=number]{width:64px;border:1px solid var(--line);padding:4px 6px;font-family:var(--mono);font-size:12px}
+.imginfo{font-family:var(--mono);font-size:11px;color:var(--dim)}
+main{flex:1;display:flex;min-height:0}
+#view{flex:1;position:relative;background:#efefef;min-width:0}
+#cv{position:absolute;top:0;left:0;width:100%;height:100%;display:block;cursor:crosshair}
+aside{width:300px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow-y:auto}
+.sec{border-bottom:1px solid var(--line2);padding:10px 12px}
+.sec-title{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;color:var(--ink2);margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+th{text-align:left;font-weight:400;color:var(--dim);padding:3px 4px;border-bottom:1px solid var(--line);font-size:10px;letter-spacing:1px}
+td{padding:3px 4px;border-bottom:1px solid var(--line2)}
+td.n{color:var(--accent);font-weight:700}
+td.num{text-align:right}
+td input{width:100%;border:1px solid transparent;background:transparent;font-family:var(--mono);font-size:11px;padding:2px 3px}
+td input:hover{border-color:var(--line)}
+td input:focus{border-color:var(--accent);outline:none;background:#fff}
+.xbtn{border:none;background:none;color:var(--dim);cursor:pointer;font-family:var(--mono);font-size:12px;padding:0 3px}
+.xbtn:hover{color:var(--bad)}
+.empty{font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 0}
+.btn-col{display:flex;flex-direction:column;gap:6px}
+.btn-col .btn{text-align:left}
+.hint{font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.6}
+.status{display:flex;gap:18px;padding:5px 12px;border-top:1px solid var(--line);background:#fff;font-family:var(--mono);font-size:11px;color:var(--ink2)}
+.status b{color:var(--accent);font-weight:700}
+#drop{position:absolute;inset:14px;border:2px dashed var(--accent);border-radius:6px;display:none;align-items:center;justify-content:center;font-family:var(--mono);font-size:14px;color:var(--accent);background:rgba(255,255,255,.75);pointer-events:none;z-index:5}
+#drop.show{display:flex}
+#toast{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);background:#141414;color:#fff;font-family:var(--mono);font-size:12px;padding:8px 14px;z-index:20;display:none}
+#toast.show{display:block}
+.picker{position:fixed;inset:0;background:rgba(20,20,20,.5);display:none;align-items:center;justify-content:center;z-index:15}
+.picker.show{display:flex}
+.picker-box{background:#fff;border:1px solid var(--line);padding:18px 20px;width:340px}
+.picker-box h3{font-family:var(--mono);font-size:12px;letter-spacing:1px;margin-bottom:10px}
+.picker-list{max-height:300px;overflow-y:auto;border:1px solid var(--line2)}
+.picker-list button{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid var(--line2);background:#fff;padding:7px 10px;font-family:var(--mono);font-size:12px;cursor:pointer}
+.picker-list button:hover{background:#eef6f8;color:var(--accent)}
+.picker-box .btn{margin-top:12px;float:right}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">GRID MARKER<span>offline landmark reference</span></div>
+  <button class="btn" id="loadBtn">LOAD IMAGE</button>
+  <input type="file" id="fileIn" accept="image/*" hidden>
+  <span class="imginfo" id="imgInfo">no image</span>
+  <label class="ctl">GRID
+    <input type="number" id="spacingIn" value="100" min="10" max="5000" step="10">
+    <span>px</span>
+  </label>
+  <button class="btn on" id="gridBtn">GRID ON</button>
+  <button class="btn" id="pairBtn">PAIR MODE</button>
+</header>
+
+<main>
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div id="drop">DROP IMAGE TO LOAD</div>
+  </div>
+  <aside>
+    <div class="sec">
+      <div class="sec-title">MARKERS</div>
+      <table>
+        <thead><tr><th>#</th><th>X</th><th>Y</th><th>LABEL</th><th></th></tr></thead>
+        <tbody id="mBody"></tbody>
+      </table>
+      <div class="empty" id="mEmpty">click on the image to add markers</div>
+    </div>
+    <div class="sec">
+      <div class="sec-title">PAIRS (MEASUREMENTS)</div>
+      <table>
+        <thead><tr><th>ID</th><th>ENDPOINTS</th><th></th></tr></thead>
+        <tbody id="pBody"></tbody>
+      </table>
+      <div class="empty" id="pEmpty">PAIR MODE: click two markers to define a measurement</div>
+    </div>
+    <div class="sec btn-col">
+      <div class="sec-title">EXPORT</div>
+      <button class="btn" id="pngBtn">EXPORT PNG (image + grid + markers)</button>
+      <button class="btn" id="aiBtn">COPY FOR AI (text report)</button>
+      <button class="btn" id="jsonBtn">COPY JSON (coordinates)</button>
+      <button class="btn" id="pickBtn">OPEN EXISTING SPECIMEN</button>
+      <button class="btn danger" id="clearBtn">CLEAR ALL MARKERS</button>
+    </div>
+    <div class="sec hint">
+      WHEEL = zoom at cursor<br>
+      DRAG = pan<br>
+      CLICK = add marker (at grid reading)<br>
+      PAIR MODE + 2 marker clicks = measurement<br>
+      load via LOAD IMAGE or drop a file — works offline from file://
+    </div>
+  </aside>
+</main>
+
+<div class="status">
+  <span>cursor <b id="stCursor">—</b></span>
+  <span>zoom <b id="stZoom">100%</b></span>
+  <span id="stMode">MARK mode — click to add a marker</span>
+</div>
+
+<div class="picker" id="picker">
+  <div class="picker-box">
+    <h3>OPEN EXISTING SPECIMEN</h3>
+    <div class="picker-list" id="pickerList"></div>
+    <button class="btn" id="pickerClose" style="clear:both">CLOSE</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+  const MONO = "11px ui-monospace, Menlo, Consolas, monospace";
+  const ACC = "#0e7490";
+
+  let img = null, imgName = "";
+  let zoom = 1, panX = 0, panY = 0;
+  let gridOn = true, spacing = 100;
+  let markers = [], pairs = [], nextN = 1;
+  let pairMode = false, pairFirst = null;
+  let cursor = null, dirty = true;
+  let down = false, dragged = false, downPt = null, pan0 = null;
+  let dpr = Math.max(1, window.devicePixelRatio || 1);
+  const SPECIMENS = ["../assets/img/silver-fish.png", "../assets/img/tilapia.png"];
+
+  const api = window.MT = {
+    load: (src, name) => loadImage(src, name),
+    addMarker: (x, y, label) => addMarker(x, y, label),
+    addPair: (a, b, id) => addPair(a, b, id),
+    markers: () => markers.slice(),
+    pairs: () => pairs.slice(),
+    setSpacing: s => { spacing = s; $("spacingIn").value = s; dirty = true; },
+    state: () => ({ w: img ? img.width : 0, h: img ? img.height : 0, zoom, markers: markers.length, pairs: pairs.length })
+  };
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+  function fit() {
+    if (!img) return;
+    const r = cv.getBoundingClientRect();
+    zoom = Math.min(r.width / img.width, r.height / img.height) * 0.94;
+    panX = (r.width - img.width * zoom) / 2;
+    panY = (r.height - img.height * zoom) / 2;
+    dirty = true;
+  }
+
+  function resize() {
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * dpr);
+    cv.height = Math.round(r.height * dpr);
+    dirty = true;
+  }
+
+  function toImg(sx, sy) { return { x: (sx - panX) / zoom, y: (sy - panY) / zoom }; }
+  function toScr(ix, iy) { return { x: ix * zoom + panX, y: iy * zoom + panY }; }
+
+  function loadImage(src, name) {
+    const im = new Image();
+    im.onload = () => {
+      img = im;
+      imgName = name || src.split("/").pop();
+      markers = [];
+      pairs = [];
+      nextN = 1;
+      pairFirst = null;
+      $("imgInfo").textContent = imgName + " — " + im.width + " x " + im.height + " px";
+      fit();
+      renderTables();
+      dirty = true;
+    };
+    im.onerror = () => toast("cannot load " + src);
+    im.src = src;
+  }
+
+  function addMarker(x, y, label) {
+    if (!img) return null;
+    const m = { n: nextN++, x: Math.round(clamp(x, 0, img.width - 1)), y: Math.round(clamp(y, 0, img.height - 1)), label: label || "" };
+    markers.push(m);
+    renderTables();
+    dirty = true;
+    return m;
+  }
+
+  function addPair(aN, bN, id) {
+    const a = markers.find(m => m.n === aN);
+    const b = markers.find(m => m.n === bN);
+    if (!a || !b || a === b) { toast("pair needs two existing markers"); return null; }
+    const p = { a: aN, b: bN, id: id || ("M" + (pairs.length + 1)) };
+    pairs.push(p);
+    renderTables();
+    dirty = true;
+    return p;
+  }
+
+  function removeMarker(n) {
+    markers = markers.filter(m => m.n !== n);
+    pairs = pairs.filter(p => p.a !== n && p.b !== n);
+    if (pairFirst === n) pairFirst = null;
+    renderTables();
+    dirty = true;
+  }
+
+  function hitMarker(sx, sy) {
+    let best = null, bd = 13;
+    for (const m of markers) {
+      const p = toScr(m.x, m.y);
+      const d = Math.hypot(p.x - sx, p.y - sy);
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+
+  function onCanvasClick(sx, sy) {
+    if (!img) { toast("load an image first"); return; }
+    const hit = hitMarker(sx, sy);
+    if (pairMode) {
+      if (!hit) { toast("PAIR MODE: click on a marker (ring)"); return; }
+      if (pairFirst === null) {
+        pairFirst = hit.n;
+        $("stMode").innerHTML = "PAIR mode — marker <b>" + hit.n + "</b> picked, click the second marker";
+        dirty = true;
+        return;
+      }
+      if (hit.n === pairFirst) { pairFirst = null; $("stMode").textContent = "PAIR mode — selection cleared"; dirty = true; return; }
+      const name = prompt("Measurement id (e.g. TL, SL, NEW1):", "M" + (pairs.length + 1));
+      if (name !== null && name.trim()) addPair(pairFirst, hit.n, name.trim().toUpperCase());
+      pairFirst = null;
+      $("stMode").textContent = "PAIR mode — click two markers to define a measurement";
+      dirty = true;
+      return;
+    }
+    if (hit) return;
+    const p = toImg(sx, sy);
+    const m = addMarker(p.x, p.y);
+    if (m) toast("marker " + m.n + " at (" + m.x + ", " + m.y + ")");
+  }
+
+  function renderTables() {
+    const mb = $("mBody");
+    mb.innerHTML = "";
+    $("mEmpty").style.display = markers.length ? "none" : "block";
+    for (const m of markers) {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td class="n">' + m.n + "</td>" +
+        '<td class="num">' + m.x + "</td>" +
+        '<td class="num">' + m.y + "</td>" +
+        '<td><input value="' + esc(m.label) + '" placeholder="label"></td>' +
+        '<td><button class="xbtn" title="delete">&#10005;</button></td>';
+      tr.querySelector("input").addEventListener("input", e => { m.label = e.target.value; dirty = true; });
+      tr.querySelector(".xbtn").addEventListener("click", () => removeMarker(m.n));
+      mb.appendChild(tr);
+    }
+    const pb = $("pBody");
+    pb.innerHTML = "";
+    $("pEmpty").style.display = pairs.length ? "none" : "block";
+    for (const p of pairs) {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td class="n"><input value="' + esc(p.id) + '"></td>' +
+        '<td>' + p.a + " &#8596; " + p.b + "</td>" +
+        '<td><button class="xbtn">&#10005;</button></td>';
+      tr.querySelector("input").addEventListener("input", e => { p.id = e.target.value.toUpperCase(); dirty = true; });
+      tr.querySelector(".xbtn").addEventListener("click", () => { pairs = pairs.filter(q => q !== p); renderTables(); dirty = true; });
+      pb.appendChild(tr);
+    }
+  }
+
+  function drawHaloText(text, x, y, col, font, align) {
+    ctx.font = font;
+    ctx.textAlign = align || "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = col;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawGrid(r) {
+    if (!img || !gridOn || spacing <= 0) return;
+    const x0 = Math.floor((0 - panX) / zoom / spacing) * spacing;
+    const x1 = (r.width - panX) / zoom;
+    const y0 = Math.floor((0 - panY) / zoom / spacing) * spacing;
+    const y1 = (r.height - panY) / zoom;
+    ctx.lineWidth = 1;
+    let n = 0;
+    for (let x = x0; x <= x1 && n < 700; x += spacing, n++) {
+      const sx = Math.round(x * zoom + panX) + 0.5;
+      const k = Math.round(x / spacing);
+      const major = ((k % 5) + 5) % 5 === 0;
+      ctx.strokeStyle = major ? "rgba(200,40,40,.55)" : "rgba(200,40,40,.20)";
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, r.height);
+      ctx.stroke();
+      if (major) drawHaloText(String(x), sx + 3, 12, "#a33", MONO, "left");
+    }
+    n = 0;
+    for (let y = y0; y <= y1 && n < 700; y += spacing, n++) {
+      const sy = Math.round(y * zoom + panY) + 0.5;
+      const k = Math.round(y / spacing);
+      const major = ((k % 5) + 5) % 5 === 0;
+      ctx.strokeStyle = major ? "rgba(200,40,40,.55)" : "rgba(200,40,40,.20)";
+      ctx.beginPath();
+      ctx.moveTo(0, sy);
+      ctx.lineTo(r.width, sy);
+      ctx.stroke();
+      if (major) drawHaloText(String(y), 3, sy - 3, "#a33", MONO, "left");
+    }
+  }
+
+  function drawCrosshair(r) {
+    if (!img || !cursor) return;
+    const sx = Math.round(cursor.x * zoom + panX) + 0.5;
+    const sy = Math.round(cursor.y * zoom + panY) + 0.5;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(14,116,144,.65)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx, r.height);
+    ctx.moveTo(0, sy);
+    ctx.lineTo(r.width, sy);
+    ctx.stroke();
+    ctx.restore();
+    drawHaloText(Math.round(cursor.x) + "", sx + 4, r.height - 6, ACC, MONO, "left");
+    drawHaloText(Math.round(cursor.y) + "", 3, sy - 5, ACC, MONO, "left");
+  }
+
+  function drawPairs() {
+    for (const p of pairs) {
+      const a = markers.find(m => m.n === p.a);
+      const b = markers.find(m => m.n === p.b);
+      if (!a || !b) continue;
+      const pa = toScr(a.x, a.y);
+      const pb = toScr(b.x, b.y);
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "rgba(14,116,144,.8)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+      ctx.restore();
+      drawHaloText(p.id, (pa.x + pb.x) / 2, (pa.y + pb.y) / 2 - 6, ACC, "bold 13px ui-monospace, Menlo, Consolas, monospace", "center");
+    }
+  }
+
+  function drawMarkers() {
+    for (const m of markers) {
+      const p = toScr(m.x, m.y);
+      if (p.x < -30 || p.y < -30 || p.x > cv.width / dpr + 30 || p.y > cv.height / dpr + 30) continue;
+      const picked = pairMode && pairFirst === m.n;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, picked ? 13 : 10, 0, Math.PI * 2);
+      ctx.fillStyle = picked ? "rgba(14,116,144,.18)" : "#fff";
+      ctx.fill();
+      ctx.strokeStyle = picked ? "#b45309" : ACC;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.font = "bold 11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = picked ? "#b45309" : ACC;
+      ctx.fillText(String(m.n), p.x, p.y + 0.5);
+      ctx.textBaseline = "alphabetic";
+      if (m.label) drawHaloText(m.label, p.x, p.y + 24, "#141414", "12px ui-monospace, Menlo, Consolas, monospace", "center");
+    }
+  }
+
+  function render() {
+    if (dirty) {
+      dirty = false;
+      const r = cv.getBoundingClientRect();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, r.width, r.height);
+      ctx.fillStyle = "#efefef";
+      ctx.fillRect(0, 0, r.width, r.height);
+      if (img) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, img.width, img.height, panX, panY, img.width * zoom, img.height * zoom);
+      }
+      drawGrid(r);
+      drawPairs();
+      drawMarkers();
+      drawCrosshair(r);
+      $("stZoom").textContent = Math.round(zoom * 100) + "%";
+    }
+    requestAnimationFrame(render);
+  }
+
+  function copyText(txt, okMsg) {
+    const done = () => toast(okMsg);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, () => fallback(txt, done));
+    } else fallback(txt, done);
+  }
+
+  function fallback(txt, done) {
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("copy failed"); }
+    document.body.removeChild(ta);
+  }
+
+  function aiReport() {
+    const L = [];
+    L.push("FISH MARKUP REPORT");
+    L.push("image: " + imgName + " (" + (img ? img.width + " x " + img.height : "?") + ")");
+    L.push("grid: " + spacing + " px");
+    L.push("");
+    L.push("markers:");
+    if (!markers.length) L.push("  (none)");
+    for (const m of markers) L.push("  " + m.n + ". (" + m.x + ", " + m.y + ")  " + (m.label || ""));
+    L.push("");
+    L.push("pairs:");
+    if (!pairs.length) L.push("  (none)");
+    for (const p of pairs) L.push("  " + p.id + " = " + p.a + " -> " + p.b);
+    return L.join("\n");
+  }
+
+  function jsonReport() {
+    return JSON.stringify({
+      image: imgName,
+      w: img ? img.width : 0,
+      h: img ? img.height : 0,
+      grid: spacing,
+      markers: markers.map(m => ({ n: m.n, x: m.x, y: m.y, label: m.label })),
+      pairs: pairs.map(p => ({ id: p.id, a: p.a, b: p.b }))
+    }, null, 2);
+  }
+
+  function drawExportGrid(cx, W, H) {
+    if (!gridOn || spacing <= 0) return;
+    const lw = Math.max(1, W / 1600);
+    cx.lineWidth = lw;
+    let n = 0;
+    for (let x = 0; x <= W && n < 700; x += spacing, n++) {
+      const major = (Math.round(x / spacing) % 5) === 0;
+      cx.strokeStyle = major ? "rgba(200,40,40,.6)" : "rgba(200,40,40,.22)";
+      cx.beginPath();
+      cx.moveTo(x, 0);
+      cx.lineTo(x, H);
+      cx.stroke();
+      if (major) {
+        cx.font = Math.max(11, W / 150) + "px ui-monospace, monospace";
+        cx.fillStyle = "#a33";
+        cx.fillText(String(x), x + 3, Math.max(13, W / 130));
+      }
+    }
+    n = 0;
+    for (let y = 0; y <= H && n < 700; y += spacing, n++) {
+      const major = (Math.round(y / spacing) % 5) === 0;
+      cx.strokeStyle = major ? "rgba(200,40,40,.6)" : "rgba(200,40,40,.22)";
+      cx.beginPath();
+      cx.moveTo(0, y);
+      cx.lineTo(W, y);
+      cx.stroke();
+      if (major) {
+        cx.font = Math.max(11, W / 150) + "px ui-monospace, monospace";
+        cx.fillStyle = "#a33";
+        cx.fillText(String(y), 3, y - 4);
+      }
+    }
+  }
+
+  function exportPng() {
+    if (!img) { toast("load an image first"); return; }
+    try {
+      const W = img.width, H = img.height;
+      const oc = document.createElement("canvas");
+      oc.width = W;
+      oc.height = H;
+      const cx = oc.getContext("2d");
+      cx.drawImage(img, 0, 0);
+      drawExportGrid(cx, W, H);
+      for (const p of pairs) {
+        const a = markers.find(m => m.n === p.a);
+        const b = markers.find(m => m.n === p.b);
+        if (!a || !b) continue;
+        cx.save();
+        cx.setLineDash([Math.max(6, W / 200), Math.max(4, W / 300)]);
+        cx.strokeStyle = "rgba(14,116,144,.9)";
+        cx.lineWidth = Math.max(2, W / 700);
+        cx.beginPath();
+        cx.moveTo(a.x, a.y);
+        cx.lineTo(b.x, b.y);
+        cx.stroke();
+        cx.restore();
+        cx.font = "bold " + Math.max(16, W / 90) + "px ui-monospace, monospace";
+        cx.textAlign = "center";
+        cx.lineWidth = 5;
+        cx.strokeStyle = "#fff";
+        cx.strokeText(p.id, (a.x + b.x) / 2, (a.y + b.y) / 2 - 8);
+        cx.fillStyle = ACC;
+        cx.fillText(p.id, (a.x + b.x) / 2, (a.y + b.y) / 2 - 8);
+      }
+      for (const m of markers) {
+        const r = Math.max(9, W / 160);
+        cx.beginPath();
+        cx.arc(m.x, m.y, r, 0, Math.PI * 2);
+        cx.fillStyle = "#fff";
+        cx.fill();
+        cx.strokeStyle = ACC;
+        cx.lineWidth = Math.max(2, W / 700);
+        cx.stroke();
+        cx.font = "bold " + Math.max(12, W / 130) + "px ui-monospace, monospace";
+        cx.textAlign = "center";
+        cx.textBaseline = "middle";
+        cx.fillStyle = ACC;
+        cx.fillText(String(m.n), m.x, m.y + 1);
+        cx.textBaseline = "alphabetic";
+        if (m.label) {
+          cx.font = Math.max(13, W / 120) + "px ui-monospace, monospace";
+          cx.lineWidth = 5;
+          cx.strokeStyle = "rgba(255,255,255,.9)";
+          cx.strokeText(m.label, m.x, m.y + r + Math.max(16, W / 120));
+          cx.fillStyle = "#141414";
+          cx.fillText(m.label, m.x, m.y + r + Math.max(16, W / 120));
+        }
+      }
+      oc.toBlob(blob => {
+        if (!blob) { toast("export failed"); return; }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = (imgName.replace(/\.[^.]+$/, "") || "fish") + "-grid.png";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast("PNG exported");
+      }, "image/png");
+    } catch (e) {
+      toast("export blocked for file:// images - use LOAD IMAGE instead");
+    }
+  }
+
+  function openPicker() {
+    const list = $("pickerList");
+    list.innerHTML = "";
+    for (const src of SPECIMENS) {
+      const b = document.createElement("button");
+      b.textContent = src.split("/").pop();
+      b.addEventListener("click", () => {
+        loadImage(src, src.split("/").pop());
+        $("picker").classList.remove("show");
+      });
+      list.appendChild(b);
+    }
+    $("picker").classList.add("show");
+  }
+
+  cv.addEventListener("mousedown", e => {
+    down = true;
+    dragged = false;
+    downPt = { x: e.clientX, y: e.clientY };
+    pan0 = { panX, panY };
+  });
+
+  window.addEventListener("mousemove", e => {
+    const r = cv.getBoundingClientRect();
+    const sx = e.clientX - r.left;
+    const sy = e.clientY - r.top;
+    if (sx >= 0 && sy >= 0 && sx <= r.width && sy <= r.height && img) {
+      cursor = toImg(sx, sy);
+      $("stCursor").textContent = Math.round(cursor.x) + ", " + Math.round(cursor.y);
+    } else {
+      cursor = null;
+      $("stCursor").textContent = "—";
+    }
+    if (down && downPt) {
+      const dx = e.clientX - downPt.x;
+      const dy = e.clientY - downPt.y;
+      if (!dragged && Math.hypot(dx, dy) > 4) dragged = true;
+      if (dragged) {
+        panX = pan0.panX + dx;
+        panY = pan0.panY + dy;
+        dirty = true;
+      }
+    } else dirty = true;
+  });
+
+  window.addEventListener("mouseup", e => {
+    if (down && !dragged) {
+      const r = cv.getBoundingClientRect();
+      const sx = e.clientX - r.left;
+      const sy = e.clientY - r.top;
+      if (sx >= 0 && sy >= 0 && sx <= r.width && sy <= r.height) onCanvasClick(sx, sy);
+    }
+    down = false;
+    downPt = null;
+  });
+
+  cv.addEventListener("wheel", e => {
+    if (!img) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const nz = clamp(zoom * f, 0.03, 24);
+    panX = mx - (mx - panX) * (nz / zoom);
+    panY = my - (my - panY) * (nz / zoom);
+    zoom = nz;
+    dirty = true;
+  }, { passive: false });
+
+  cv.addEventListener("mouseleave", () => { cursor = null; $("stCursor").textContent = "—"; dirty = true; });
+
+  $("loadBtn").addEventListener("click", () => $("fileIn").click());
+  $("fileIn").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => loadImage(fr.result, f.name);
+    fr.readAsDataURL(f);
+    e.target.value = "";
+  });
+
+  const view = $("view");
+  view.addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("show"); });
+  view.addEventListener("dragleave", () => $("drop").classList.remove("show"));
+  view.addEventListener("drop", e => {
+    e.preventDefault();
+    $("drop").classList.remove("show");
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith("image/")) {
+      const fr = new FileReader();
+      fr.onload = () => loadImage(fr.result, f.name);
+      fr.readAsDataURL(f);
+    }
+  });
+
+  $("spacingIn").addEventListener("input", e => {
+    const v = parseInt(e.target.value, 10);
+    if (v >= 10) { spacing = v; dirty = true; }
+  });
+
+  $("gridBtn").addEventListener("click", () => {
+    gridOn = !gridOn;
+    $("gridBtn").textContent = gridOn ? "GRID ON" : "GRID OFF";
+    $("gridBtn").classList.toggle("on", gridOn);
+    dirty = true;
+  });
+
+  $("pairBtn").addEventListener("click", () => {
+    pairMode = !pairMode;
+    pairFirst = null;
+    $("pairBtn").classList.toggle("on", pairMode);
+    $("stMode").textContent = pairMode
+      ? "PAIR mode — click two markers to define a measurement"
+      : "MARK mode — click to add a marker";
+    dirty = true;
+  });
+
+  $("pngBtn").addEventListener("click", exportPng);
+  $("aiBtn").addEventListener("click", () => copyText(aiReport(), "report copied - paste to AI"));
+  $("jsonBtn").addEventListener("click", () => copyText(jsonReport(), "JSON copied"));
+  $("pickBtn").addEventListener("click", openPicker);
+  $("pickerClose").addEventListener("click", () => $("picker").classList.remove("show"));
+  $("clearBtn").addEventListener("click", () => {
+    if (!markers.length && !pairs.length) return;
+    if (!confirm("Clear all markers and pairs?")) return;
+    markers = [];
+    pairs = [];
+    pairFirst = null;
+    nextN = 1;
+    renderTables();
+    dirty = true;
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && pairMode) {
+      pairFirst = null;
+      $("stMode").textContent = "PAIR mode — selection cleared";
+      dirty = true;
+    }
+  });
+
+  window.addEventListener("resize", resize);
+
+  const q = new URLSearchParams(location.search).get("img");
+  resize();
+  renderTables();
+  render();
+  if (q) loadImage(q, q.split("/").pop());
+})();
+</script>
+</body>
+</html>

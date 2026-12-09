@@ -17,8 +17,12 @@
     <label class="ctl">SPECIMEN
       <select id="fishSelect" aria-label="Select specimen"></select>
     </label>
+    <label class="ctl ctl-student">STUDENT
+      <input id="studentName" type="text" maxlength="60" placeholder="your name" autocomplete="name">
+    </label>
     <div class="score mono" id="scoreBox">--/--</div>
     <button class="btn" id="refBtn">REFERENCE</button>
+    <button class="btn" id="reportBtn" title="Download a PNG report of this specimen">REPORT &#8595;</button>
     <button class="btn" id="modeBtn">TEACHER</button>
   </div>
 </header>
@@ -31,40 +35,99 @@
       <span class="mono dim" id="armedLabel">IDLE</span>
     </div>
 
-    <table class="meas-table">
-      <thead>
-        <tr><th>ID</th><th>TRAIT</th><th class="num">SCORE</th><th class="st">ST</th></tr>
-      </thead>
-      <tbody id="measBody"></tbody>
-    </table>
-
-    <div class="block">
-      <div class="block-title">TEST SETTINGS</div>
-      <label class="row-ctl">TOLERANCE
-        <select id="tolSel">
-          <option value="strict">STRICT &plusmn;2% / 2%</option>
-          <option value="normal" selected>NORMAL &plusmn;5% / 4%</option>
-          <option value="lenient">LENIENT &plusmn;10% / 8%</option>
-        </select>
-      </label>
-      <label class="row-ctl"><input type="checkbox" id="revealChk" checked> REVEAL KEY AFTER ATTEMPT</label>
+    <div class="tabs" id="teacherTabs" hidden>
+      <button class="tab on" data-tab="meas">MEASUREMENTS</button>
+      <button class="tab" data-tab="traits">TRAITS</button>
+      <button class="tab" data-tab="specimens">SPECIMENS</button>
+      <button class="tab" data-tab="export">EXPORT</button>
     </div>
 
-    <div class="btn-row">
-      <button class="btn" id="clearBtn">CLEAR [ESC]</button>
-      <button class="btn" id="resetBtn">RESET PROGRESS</button>
-    </div>
+    <div id="tab-meas">
+      <table class="meas-table">
+        <thead>
+          <tr><th>ID</th><th>TRAIT</th><th class="num">SCORE</th><th class="st">ST</th></tr>
+        </thead>
+        <tbody id="measBody"></tbody>
+      </table>
 
-    <div class="block teacher-block" id="teacherBox" hidden>
-      <div class="block-title">TEACHER &mdash; ANSWER KEY</div>
-      <div class="mono small dim" id="teacherStatus"></div>
-      <div class="btn-row inline">
-        <button class="btn" id="copyKeyBtn">COPY KEY JSON</button>
-        <button class="btn" id="dlKeyBtn">DOWNLOAD fish.json</button>
-        <button class="btn" id="pinBtn">CHANGE PIN</button>
-        <button class="btn danger" id="discardKeyBtn">DISCARD LOCAL EDITS</button>
+      <div class="block">
+        <div class="block-title">TEST SETTINGS</div>
+        <label class="row-ctl">TOLERANCE
+          <select id="tolSel">
+            <option value="strict">STRICT &plusmn;2% / 2%</option>
+            <option value="normal" selected>NORMAL &plusmn;5% / 4%</option>
+            <option value="lenient">LENIENT &plusmn;10% / 8%</option>
+          </select>
+        </label>
+        <label class="row-ctl"><input type="checkbox" id="revealChk" checked> REVEAL KEY AFTER ATTEMPT</label>
       </div>
-      <div class="mono small dim">local edits override the published key. paste the copied JSON into data/fish.json to publish for everyone.</div>
+
+      <div class="btn-row">
+        <button class="btn" id="clearBtn">CLEAR [ESC]</button>
+        <button class="btn" id="resetBtn">RESET PROGRESS</button>
+      </div>
+    </div>
+
+    <div id="tab-traits" hidden>
+      <div class="block">
+        <div class="block-title">MEASUREMENT DEFINITIONS</div>
+        <p class="mono small dim note">Global list &mdash; applies to every specimen. Order sets the 1&ndash;8 shortcuts. Renaming an ID migrates existing keys.</p>
+        <div id="traitRows"></div>
+        <div class="btn-row inline">
+          <button class="btn" id="addTraitBtn">+ ADD MEASUREMENT</button>
+        </div>
+        <div class="mono small bad" id="traitErrors"></div>
+      </div>
+    </div>
+
+    <div id="tab-specimens" hidden>
+      <div class="block">
+        <div class="block-title">CURRENT SPECIMEN</div>
+        <label class="row-ctl">ID
+          <input id="fishIdInput" type="text" readonly>
+        </label>
+        <label class="row-ctl">NAME
+          <input id="fishNameInput" type="text" maxlength="80">
+        </label>
+        <label class="row-ctl">NOTE
+          <input id="fishNoteInput" type="text" maxlength="120" placeholder="optional">
+        </label>
+        <div class="mono small dim" id="fishMeta"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-title">ADD SPECIMEN</div>
+        <input type="file" id="fishUpload" accept="image/png,image/jpeg,image/webp" hidden>
+        <button class="btn" id="pickFishBtn">UPLOAD IMAGE&hellip;</button>
+        <p class="mono small dim note">or drag an image onto the fish stage. The image is stored as-is and exported with its path.</p>
+      </div>
+
+      <div class="block">
+        <div class="block-title">VISIBLE MEASUREMENTS</div>
+        <div class="checkgrid" id="fishTraitToggles"></div>
+        <p class="mono small dim note">Unticked traits are hidden for this specimen only; their keys are kept in the file.</p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn danger" id="deleteFishBtn">DELETE SPECIMEN</button>
+      </div>
+    </div>
+
+    <div id="tab-export" hidden>
+      <div class="block">
+        <div class="block-title">EXPORT</div>
+        <div class="mono small dim" id="teacherStatus"></div>
+        <p class="mono small dim note">DOWNLOAD ZIP contains <b>data/fish.json</b> plus any uploaded images under <b>assets/img/</b>. Save it into the project folder for the agent to commit, then RESET DRAFT once the commit is live.</p>
+        <div class="btn-row inline">
+          <button class="btn" id="zipBtn">DOWNLOAD ZIP</button>
+          <button class="btn" id="dlKeyBtn">DOWNLOAD fish.json</button>
+          <button class="btn" id="copyKeyBtn">COPY KEY JSON</button>
+        </div>
+        <div class="btn-row inline">
+          <button class="btn" id="pinBtn">CHANGE PIN</button>
+          <button class="btn danger" id="discardKeyBtn">RESET DRAFT</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -74,6 +137,7 @@
       <img id="fishImg" alt="fish specimen">
       <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="loupe" id="loupe"></div>
+      <div class="drop-hint mono" id="dropHint">DROP IMAGE TO ADD SPECIMEN</div>
     </div>
     <div class="readout"><pre id="readout" class="mono">loading data/fish.json&hellip;</pre></div>
   </section>
