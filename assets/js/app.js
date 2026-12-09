@@ -1351,7 +1351,7 @@
     ctx.fillStyle = "#8a8a8a";
     ctx.font = "400 12px " + mono;
     ctx.fillText("morphometrics lab · " + fish.id + " · generated " + new Date().toISOString().slice(0, 10), M, footY);
-    if (reveal) {
+    if (reveal && rows.some(m => fish.answerKey && fish.answerKey[m.id])) {
       ctx.textAlign = "right";
       ctx.fillText("dashed grey = correct key", W - M, footY);
       ctx.textAlign = "left";
@@ -1455,15 +1455,14 @@
     els.deleteFishBtn.addEventListener("click", deleteSpecimen);
 
     els.stage.addEventListener("dragover", e => {
-      if (!teacher) return;
       e.preventDefault();
-      els.stage.classList.add("dragover");
+      els.stage.classList.toggle("dragover", teacher);
     });
     els.stage.addEventListener("dragleave", () => els.stage.classList.remove("dragover"));
     els.stage.addEventListener("drop", e => {
-      if (!teacher) return;
       e.preventDefault();
       els.stage.classList.remove("dragover");
+      if (!teacher) { toast("enter TEACHER mode to add a specimen"); return; }
       const file = e.dataTransfer.files && e.dataTransfer.files[0];
       if (file) addSpecimenFile(file);
     });
