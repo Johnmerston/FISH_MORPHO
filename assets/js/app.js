@@ -85,6 +85,7 @@
   let ready = false;
   let tab = "meas";
   let draftMode = false;
+  let discarding = false;
   let saveTimer = null;
   let uploads = new Map(); // fish id -> { name, type, bytes, url }
   let student = lsGet(LS.student, "");
@@ -162,7 +163,7 @@
   /* ---------- draft + image storage ---------- */
 
   function saveDraft() {
-    if (!data) return;
+    if (!data || discarding) return;
     draftMode = true;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -940,6 +941,11 @@
             errs.push(f.id + "/" + t + " point " + (i + 1) + ": outside image");
           }
         });
+        if (p.every(q => q && Number.isFinite(q.x) && Number.isFinite(q.y))) {
+          const len = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+          const minLen = Math.max(10, f.w * 0.01);
+          if (len < minLen) errs.push(f.id + "/" + t + ": key implausibly short (" + Math.round(len) + " px)");
+        }
       });
       if (f._new && !(uploads.get(f.id) && uploads.get(f.id).bytes)) {
         errs.push(f.id + ": uploaded image bytes missing - re-add the image");
@@ -1109,6 +1115,9 @@
 
   function resetDraft() {
     if (!confirm("Discard the unpublished draft and reload the published data?\nLocal key edits and uploaded images in the draft will be lost.")) return;
+    discarding = true;
+    draftMode = false;
+    clearTimeout(saveTimer);
     lsDel(LS.draft);
     idbClear();
     uploads.forEach(u => { if (u.url) URL.revokeObjectURL(u.url); });
@@ -1486,7 +1495,7 @@
     });
 
     window.addEventListener("beforeunload", () => {
-      if (data && draftMode) lsSet(LS.draft, data);
+      if (!discarding && data && draftMode) lsSet(LS.draft, data);
     });
   }
 

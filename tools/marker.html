@@ -148,7 +148,13 @@ td input:focus{border-color:var(--accent);outline:none;background:#fff}
   let cursor = null, dirty = true;
   let down = false, dragged = false, downPt = null, pan0 = null;
   let dpr = Math.max(1, window.devicePixelRatio || 1);
-  const SPECIMENS = ["../assets/img/silver-fish.png", "../assets/img/tilapia-hd.png"];
+  const SPECIMENS = [
+    "../assets/img/silver-fish.png",
+    "../assets/img/tilapia-hd.png",
+    "../assets/img/img-5835.png",
+    "../assets/img/img-5836.png",
+    "../assets/img/img-5837.png"
+  ];
 
   const api = window.MT = {
     load: (src, name) => loadImage(src, name),
