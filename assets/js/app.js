@@ -83,6 +83,8 @@
   let teacher = false;
   let kDraft = [];
   let ready = false;
+  let overlayUnit = 1;
+  let stageObserver = null;
   let tab = "meas";
   let draftMode = false;
   let discarding = false;
@@ -257,6 +259,7 @@
     els.fishImg.onload = () => {
       ready = true;
       els.board.setAttribute("viewBox", "0 0 " + els.fishImg.naturalWidth + " " + els.fishImg.naturalHeight);
+      updateOverlayUnit();
       render();
     };
     els.fishImg.onerror = () => {
@@ -323,8 +326,40 @@
     });
   }
 
+  function updateOverlayUnit() {
+    const W = els.fishImg.naturalWidth || 1;
+    const H = els.fishImg.naturalHeight || 1;
+    const r = els.board.getBoundingClientRect();
+    const dw = r.width > 0 ? r.width : W;
+    const dh = r.height > 0 ? r.height : H;
+    overlayUnit = Math.max(W / dw, H / dh) || 1;
+  }
+
   function renderOverlay() {
     if (!ready || !fish) { els.board.innerHTML = ""; return; }
+    const u = overlayUnit || 1;
+    const W = els.fishImg.naturalWidth;
+    const H = els.fishImg.naturalHeight;
+    const badgeR = 10 * u;
+    const badgeRing = 3.5 * u;
+    const badgeGap = 2 * u;
+    const badgeHair = 1 * u;
+    const badgeOuter = badgeR + badgeRing / 2 + badgeGap;
+    const numFont = 11.5 * u;
+    const lineW = 5 * u;
+    const haloW = lineW + 4 * u;
+    const dropW = 1.5 * u;
+    const dropDash = (4 * u) + " " + (4 * u);
+    const keyW = 2.5 * u;
+    const keyHaloW = keyW + 2.5 * u;
+    const keyDash = (10 * u) + " " + (7 * u);
+    const keyR = 7 * u;
+    const keyRing = 2 * u;
+    const previewW = 3.5 * u;
+    const previewHaloW = previewW + 3 * u;
+    const previewDash = (7 * u) + " " + (5 * u);
+    const idFont = 18 * u;
+    const idOutline = 4 * u;
     let s = "";
     const m = active ? meas(active) : null;
     const flat = !!(m && m.horizontal);
@@ -333,44 +368,55 @@
       const k = key[m.id];
       const ky = flat ? k[0].y : k[1].y;
       s += '<line x1="' + k[0].x + '" y1="' + k[0].y + '" x2="' + k[1].x + '" y2="' + ky +
-        '" stroke="' + KEYC + '" stroke-width="3" stroke-dasharray="12 8"/>';
+        '" stroke="#fff" stroke-width="' + keyHaloW + '" stroke-dasharray="' + keyDash + '" stroke-linecap="round" opacity="0.7"/>';
+      s += '<line x1="' + k[0].x + '" y1="' + k[0].y + '" x2="' + k[1].x + '" y2="' + ky +
+        '" stroke="' + KEYC + '" stroke-width="' + keyW + '" stroke-dasharray="' + keyDash + '" stroke-linecap="round"/>';
       if (flat) {
         s += '<line x1="' + k[1].x + '" y1="' + ky + '" x2="' + k[1].x + '" y2="' + k[1].y +
-          '" stroke="' + KEYC + '" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>';
+          '" stroke="' + KEYC + '" stroke-width="' + dropW + '" stroke-dasharray="' + dropDash + '" opacity="0.55"/>';
       }
-      s += '<circle cx="' + k[0].x + '" cy="' + k[0].y + '" r="9" fill="none" stroke="' + KEYC + '" stroke-width="2.5"/>';
-      s += '<circle cx="' + k[1].x + '" cy="' + k[1].y + '" r="9" fill="none" stroke="' + KEYC + '" stroke-width="2.5"/>';
+      s += '<circle cx="' + k[0].x + '" cy="' + k[0].y + '" r="' + keyR + '" fill="#fff" fill-opacity="0.85" stroke="' + KEYC + '" stroke-width="' + keyRing + '"/>';
+      s += '<circle cx="' + k[1].x + '" cy="' + k[1].y + '" r="' + keyR + '" fill="#fff" fill-opacity="0.85" stroke="' + KEYC + '" stroke-width="' + keyRing + '"/>';
     }
     if (m) {
       const shown = teacher ? kDraft : pts;
       const previewFrom = shown.length === 1 ? shown[0] : null;
       if (previewFrom && hover) {
         s += '<line x1="' + previewFrom.x + '" y1="' + previewFrom.y + '" x2="' + hover.x + '" y2="' + (flat ? previewFrom.y : hover.y) +
-          '" stroke="' + ACC + '" stroke-width="2.5" stroke-dasharray="7 6" opacity="0.85"/>';
+          '" stroke="#fff" stroke-width="' + previewHaloW + '" stroke-dasharray="' + previewDash + '" stroke-linecap="round" opacity="0.75"/>';
+        s += '<line x1="' + previewFrom.x + '" y1="' + previewFrom.y + '" x2="' + hover.x + '" y2="' + (flat ? previewFrom.y : hover.y) +
+          '" stroke="' + ACC + '" stroke-width="' + previewW + '" stroke-dasharray="' + previewDash + '" stroke-linecap="round" opacity="0.95"/>';
       }
       if (shown.length >= 2) {
         const lineCol = teacher ? ACC : (result ? (result.pass ? OKC : BADC) : ACC);
         const y2 = flat ? shown[0].y : shown[1].y;
         s += '<line x1="' + shown[0].x + '" y1="' + shown[0].y + '" x2="' + shown[1].x + '" y2="' + y2 +
-          '" stroke="' + lineCol + '" stroke-width="3.5"/>';
+          '" stroke="#fff" stroke-width="' + haloW + '" stroke-linecap="round" opacity="0.9"/>';
+        s += '<line x1="' + shown[0].x + '" y1="' + shown[0].y + '" x2="' + shown[1].x + '" y2="' + y2 +
+          '" stroke="' + lineCol + '" stroke-width="' + lineW + '" stroke-linecap="round"/>';
         if (flat) {
           s += '<line x1="' + shown[1].x + '" y1="' + y2 + '" x2="' + shown[1].x + '" y2="' + shown[1].y +
-            '" stroke="' + lineCol + '" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>';
+            '" stroke="#fff" stroke-width="' + (dropW + 2 * u) + '" stroke-dasharray="' + dropDash + '" opacity="0.55"/>';
+          s += '<line x1="' + shown[1].x + '" y1="' + y2 + '" x2="' + shown[1].x + '" y2="' + shown[1].y +
+            '" stroke="' + lineCol + '" stroke-width="' + dropW + '" stroke-dasharray="' + dropDash + '" opacity="0.7"/>';
         }
       }
       shown.forEach((p, i) => {
         let col = ACC;
         if (!teacher && result) col = result.d[i] <= result.lm ? OKC : BADC;
-        s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="9" fill="#fff" stroke="' + col + '" stroke-width="3"/>';
-        s += '<text x="' + p.x + '" y="' + (p.y + 5) + '" text-anchor="middle" font-size="15" font-weight="700" fill="' + col +
+        s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + badgeOuter + '" fill="#fff" stroke="#111" stroke-opacity="0.35" stroke-width="' + badgeHair + '"/>';
+        s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + badgeR + '" fill="#fff" stroke="' + col + '" stroke-width="' + badgeRing + '"/>';
+        s += '<text x="' + p.x + '" y="' + (p.y + numFont * 0.36) + '" text-anchor="middle" font-size="' + numFont + '" font-weight="700" fill="' + col +
           '" font-family="ui-monospace,monospace">' + (i + 1) + "</text>";
       });
       if (shown.length >= 2) {
         const mx = (shown[0].x + shown[1].x) / 2;
         const my = (flat ? shown[0].y : (shown[0].y + shown[1].y) / 2);
         const col = teacher ? ACC : (result ? (result.pass ? OKC : BADC) : ACC);
-        s += '<text x="' + mx + '" y="' + (my - 16) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + col +
-          '" font-family="ui-monospace,monospace" stroke="#fff" stroke-width="6" paint-order="stroke">' + esc(m.id) + "</text>";
+        const lx = Math.min(Math.max(mx, idFont), Math.max(W - idFont, idFont));
+        const ly = Math.max(my - 20 * u, idFont + 2 * u);
+        s += '<text x="' + lx + '" y="' + ly + '" text-anchor="middle" font-size="' + idFont + '" font-weight="700" fill="' + col +
+          '" font-family="ui-monospace,monospace" stroke="#fff" stroke-width="' + idOutline + '" paint-order="stroke">' + esc(m.id) + "</text>";
       }
     }
     els.board.innerHTML = s;
@@ -582,6 +628,7 @@
 
   function render() {
     if (!data) return;
+    if (ready) updateOverlayUnit();
     renderTable();
     renderOverlay();
     renderPrompt();
@@ -1478,6 +1525,23 @@
 
     els.refBtn.addEventListener("click", () => { els.refModal.hidden = false; });
     els.refClose.addEventListener("click", () => { els.refModal.hidden = true; });
+
+    const refreshOverlay = () => {
+      updateOverlayUnit();
+      if (ready) renderOverlay();
+    };
+    if ("ResizeObserver" in window) {
+      stageObserver = new ResizeObserver(refreshOverlay);
+      stageObserver.observe(els.stage);
+    }
+    let resizeRaf = 0;
+    window.addEventListener("resize", () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        refreshOverlay();
+      });
+    });
 
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
