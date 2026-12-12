@@ -133,7 +133,6 @@
   let institution = ssGet(SS.institution, "");
   let sessionId = ssGet(SS.session, "");
   let studentId = lsGet("ml.studentId", "");
-  let backendVersion = 0;
   let contactReturn = "app";
   let tolerance = lsGet(LS.tol, "normal");
   let reveal = lsGet(LS.reveal, true);
@@ -292,7 +291,6 @@
     const cached = ssGet(SS.stats, null);
     const at = ssGet(SS.statsAt, 0);
     if (cached && !force && Date.now() - at < 60 * 1000) {
-      backendVersion = Number(cached.version) || 0;
       renderVisitChip(cached);
       return;
     }
@@ -305,7 +303,6 @@
     };
     window.__mlStats = data => {
       if (data && typeof data === "object") {
-        backendVersion = Number(data.version) || 0;
         ssSet(SS.stats, data);
         ssSet(SS.statsAt, Date.now());
         renderVisitChip(data);
@@ -315,7 +312,8 @@
     statsScript = document.createElement("script");
     const sep = ANALYTICS_URL.indexOf("?") >= 0 ? "&" : "?";
     statsScript.src = ANALYTICS_URL + sep + "action=stats&callback=__mlStats" +
-      (ANALYTICS_TOKEN ? "&token=" + encodeURIComponent(ANALYTICS_TOKEN) : "");
+      (ANALYTICS_TOKEN ? "&token=" + encodeURIComponent(ANALYTICS_TOKEN) : "") +
+      "&_=" + Date.now();
     statsScript.onerror = cleanup;
     document.body.appendChild(statsScript);
     setTimeout(cleanup, 8000);
@@ -448,11 +446,6 @@
     }
     if (!analyticsOn()) {
       els.contactError.textContent = "Contact is not available yet. Please try again later.";
-      return;
-    }
-    if (backendVersion < 2) {
-      els.contactError.textContent = "Contact is being updated. Please try again in a minute.";
-      loadAnalyticsStats(true);
       return;
     }
     const last = Number(ssGet(SS.contactAt, 0)) || 0;
