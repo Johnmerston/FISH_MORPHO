@@ -144,6 +144,10 @@
 
 </main>
 
+<div class="visit-chip mono" id="visitChip" hidden title="Sessions and report downloads; names are never shown.">
+  <span id="visitStats"></span>
+</div>
+
 <div class="modal" id="refModal" hidden>
   <div class="modal-bar">
     <span class="mono">MEASUREMENT REFERENCE</span>
@@ -156,6 +160,22 @@
 
 <div class="toast mono" id="toast" hidden></div>
 
+<div class="modal name-modal" id="nameModal" hidden>
+  <form class="name-card" id="nameForm" autocomplete="off">
+    <div class="name-kicker mono">MORPHOMETRICS LAB</div>
+    <h1>What's your name?</h1>
+    <p class="name-sub">It will appear on your report. Only anonymous counts are shown on the site.</p>
+    <label class="visually-hidden" for="nameInput">Your name</label>
+    <input id="nameInput" name="name" type="text" maxlength="60" placeholder="Your name" autocomplete="name" required>
+    <div class="name-actions">
+      <button class="btn primary" type="submit">START</button>
+      <button class="btn" type="button" id="anonBtn">ANONYMOUS</button>
+    </div>
+    <p class="name-privacy mono">Your name is printed on your report. When class records are enabled it is saved privately for your teacher; it is never shown publicly.</p>
+  </form>
+</div>
+
+<script src="assets/js/analytics-config.js"></script>
 <script src="assets/js/app.js" defer></script>
 </body>
 </html>

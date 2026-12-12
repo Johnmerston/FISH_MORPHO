@@ -19,17 +19,34 @@
     oldPin: "ml.pin",
     tol: "ml.tol",
     reveal: "ml.reveal",
-    student: "ml.student",
     draft: "ml.draft2",
     key: id => "ml.key." + id,
     prog: id => "ml.progress." + id
   };
+
+  const SS = {
+    student: "ml.student",
+    visit: "ml.visitLogged",
+    session: "ml.sessionId",
+    stats: "ml.stats",
+    statsAt: "ml.statsAt"
+  };
+
+  const ANALYTICS = window.ML_ANALYTICS || {};
+  const ANALYTICS_URL = String(ANALYTICS.url || "").trim();
+  const ANALYTICS_TOKEN = String(ANALYTICS.token || "").trim();
 
   const $ = id => document.getElementById(id);
   const els = {
     fishSelect: $("fishSelect"),
     studentInput: $("studentName"),
     reportBtn: $("reportBtn"),
+    nameModal: $("nameModal"),
+    nameForm: $("nameForm"),
+    nameInput: $("nameInput"),
+    anonBtn: $("anonBtn"),
+    visitChip: $("visitChip"),
+    visitStats: $("visitStats"),
     scoreBox: $("scoreBox"),
     refBtn: $("refBtn"),
     modeBtn: $("modeBtn"),
@@ -90,7 +107,9 @@
   let discarding = false;
   let saveTimer = null;
   let uploads = new Map(); // fish id -> { name, type, bytes, url }
-  let student = lsGet(LS.student, "");
+  let student = ssGet(SS.student, "");
+  let sessionId = ssGet(SS.session, "");
+  let studentId = lsGet("ml.studentId", "");
   let tolerance = lsGet(LS.tol, "normal");
   let reveal = lsGet(LS.reveal, true);
 
@@ -108,6 +127,29 @@
 
   function lsDel(k) {
     try { localStorage.removeItem(k); } catch (e) {}
+  }
+
+  function ssGet(k, d) {
+    try { const v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); }
+    catch (e) { return d; }
+  }
+
+  function ssSet(k, v) {
+    try { sessionStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch (e) { return false; }
+  }
+
+  function ssDel(k) {
+    try { sessionStorage.removeItem(k); } catch (e) {}
+  }
+
+  function makeId() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
   }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -134,6 +176,154 @@
     toastTimer = setTimeout(() => { els.toast.hidden = true; }, 3200);
   }
 
+  /* ---------- analytics / class records ---------- */
+
+  let statsScript = null;
+
+  function analyticsOn() { return !!ANALYTICS_URL; }
+
+  function ensureIds() {
+    if (!studentId) { studentId = makeId(); lsSet("ml.studentId", studentId); }
+    if (!sessionId) { sessionId = makeId(); ssSet(SS.session, sessionId); }
+  }
+
+  function analyticsParams(obj) {
+    const p = new URLSearchParams();
+    Object.keys(obj).forEach(k => {
+      const v = obj[k];
+      if (v !== undefined && v !== null) p.set(k, String(v));
+    });
+    if (ANALYTICS_TOKEN) p.set("token", ANALYTICS_TOKEN);
+    return p;
+  }
+
+  function sendAnalytics(obj) {
+    if (!analyticsOn()) return;
+    ensureIds();
+    const body = analyticsParams(obj);
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon(ANALYTICS_URL, body)) return;
+    } catch (e) {}
+    try {
+      fetch(ANALYTICS_URL, { method: "POST", mode: "no-cors", body }).catch(() => {});
+    } catch (e) {}
+  }
+
+  function logVisit(name) {
+    if (!analyticsOn() || ssGet(SS.visit, false)) return;
+    ssSet(SS.visit, true);
+    sendAnalytics({
+      action: "visit",
+      sessionId,
+      studentId,
+      name,
+      page: location.pathname
+    });
+  }
+
+  function logReport(name) {
+    if (!analyticsOn() || teacher || !ready || !fish) return;
+    const sc = currentScore();
+    const rows = traitsOf(fish);
+    const measurements = rows.map(m => {
+      const p = prog[m.id];
+      return {
+        id: m.id,
+        name: m.name,
+        pass: !!(p && p.pass),
+        score: p && p.score != null ? p.score : 0,
+        attempts: p ? (p.attempts || 0) : 0
+      };
+    });
+    sendAnalytics({
+      action: "report",
+      reportId: makeId(),
+      sessionId,
+      studentId,
+      name: name || student || "Anonymous",
+      fishId: fish.id,
+      fishName: fish.name,
+      score: sc.value,
+      tolerance,
+      passed: measurements.filter(x => x.pass).length,
+      total: rows.length,
+      measurements: JSON.stringify(measurements)
+    });
+  }
+
+  function renderVisitChip(data) {
+    if (!els.visitChip || !els.visitStats) return;
+    if (!data || !student) { els.visitChip.hidden = true; return; }
+    const v = Math.max(0, Number(data.visits) || 0);
+    const r = Math.max(0, Number(data.reports) || 0);
+    els.visitStats.textContent = "VISITS " + v.toLocaleString("en-US") + " \u00b7 REPORTS " + r.toLocaleString("en-US");
+    els.visitChip.hidden = false;
+  }
+
+  function loadAnalyticsStats(force) {
+    if (!analyticsOn() || !student) { if (els.visitChip) els.visitChip.hidden = true; return; }
+    const cached = ssGet(SS.stats, null);
+    const at = ssGet(SS.statsAt, 0);
+    if (cached && !force && Date.now() - at < 5 * 60 * 1000) {
+      renderVisitChip(cached);
+      return;
+    }
+    if (statsScript) { try { statsScript.remove(); } catch (e) {} statsScript = null; }
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      if (statsScript) { try { statsScript.remove(); } catch (e) {} statsScript = null; }
+    };
+    window.__mlStats = data => {
+      if (data && typeof data === "object") {
+        ssSet(SS.stats, data);
+        ssSet(SS.statsAt, Date.now());
+        renderVisitChip(data);
+      }
+      cleanup();
+    };
+    statsScript = document.createElement("script");
+    const sep = ANALYTICS_URL.indexOf("?") >= 0 ? "&" : "?";
+    statsScript.src = ANALYTICS_URL + sep + "action=stats&callback=__mlStats" +
+      (ANALYTICS_TOKEN ? "&token=" + encodeURIComponent(ANALYTICS_TOKEN) : "");
+    statsScript.onerror = cleanup;
+    document.body.appendChild(statsScript);
+    setTimeout(cleanup, 8000);
+  }
+
+  function showNameModal() {
+    if (!els.nameModal) return;
+    els.nameModal.hidden = false;
+    document.body.classList.add("name-open");
+    setTimeout(() => { try { els.nameInput.focus(); } catch (e) {} }, 30);
+  }
+
+  function hideNameModal() {
+    if (!els.nameModal) return;
+    els.nameModal.hidden = true;
+    document.body.classList.remove("name-open");
+  }
+
+  function applyStudent(name, log) {
+    const v = String(name || "").trim().slice(0, 60);
+    if (!v) return false;
+    student = v;
+    ssSet(SS.student, v);
+    if (els.studentInput) els.studentInput.value = v;
+    hideNameModal();
+    if (log) logVisit(v);
+    loadAnalyticsStats(false);
+    return true;
+  }
+
+  function submitName(e) {
+    e.preventDefault();
+    const v = String(els.nameInput.value || "").trim();
+    if (!v) { els.nameInput.focus(); return; }
+    applyStudent(v, true);
+  }
+
   function tols(trueLen) {
     const t = TOL[tolerance];
     return { lm: Math.max(t.min, trueLen * t.lm), len: t.len };
@@ -157,9 +347,10 @@
   function currentScore() {
     const rows = fish ? traitsOf(fish) : [];
     const keyed = rows.filter(m => key[m.id]);
-    if (!keyed.length) return { text: "--/100", n: 0 };
+    if (!keyed.length) return { text: "--/100", n: 0, value: 0 };
     const total = keyed.reduce((s, m) => s + ((prog[m.id] && prog[m.id].score) || 0), 0);
-    return { text: Math.round(100 * total / (10 * keyed.length)) + "/100", n: keyed.length };
+    const value = Math.round(100 * total / (10 * keyed.length));
+    return { text: value + "/100", n: keyed.length, value };
   }
 
   /* ---------- draft + image storage ---------- */
@@ -1217,7 +1408,7 @@
       if (!name) return;
       student = name;
       els.studentInput.value = name;
-      lsSet(LS.student, name);
+      ssSet(SS.student, name);
     }
     let img;
     try { img = await loadImg(imgSrc(fish)); }
@@ -1416,6 +1607,7 @@
     c.toBlob(b => {
       if (!b) { toast("report export failed"); return; }
       downloadBlob(b, safeName(name) + "-" + safeName(fish.id) + "-report.png");
+      logReport(name);
       toast("report downloaded");
     }, "image/png");
   }
@@ -1455,8 +1647,16 @@
 
     els.studentInput.addEventListener("input", e => {
       student = e.target.value;
-      lsSet(LS.student, student);
+      ssSet(SS.student, student);
+      if (!student.trim() && els.visitChip) els.visitChip.hidden = true;
     });
+
+    els.studentInput.addEventListener("change", () => {
+      if (student.trim()) loadAnalyticsStats(false);
+    });
+
+    if (els.nameForm) els.nameForm.addEventListener("submit", submitName);
+    if (els.anonBtn) els.anonBtn.addEventListener("click", () => applyStudent("Anonymous", true));
 
     els.tolSel.addEventListener("change", () => {
       tolerance = els.tolSel.value;
@@ -1545,6 +1745,7 @@
 
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
+        if (els.nameModal && !els.nameModal.hidden) return;
         if (!els.refModal.hidden) { els.refModal.hidden = true; return; }
         if (e.target.closest && e.target.closest("input, textarea, select")) return;
         clearAttempt();
@@ -1567,10 +1768,19 @@
 
   async function init() {
     bind();
+    ensureIds();
+    lsDel("ml.student");
+    student = ssGet(SS.student, "");
     els.tolSel.value = tolerance;
     els.revealChk.checked = reveal;
     els.studentInput.value = student;
     setTab("meas");
+    if (student) {
+      hideNameModal();
+      loadAnalyticsStats(false);
+    } else {
+      showNameModal();
+    }
 
     let res;
     try {

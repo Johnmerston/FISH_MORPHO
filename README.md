@@ -20,14 +20,16 @@ morphometrics-lab/
   data/fish.json           measurements + per-fish answer keys (source of truth)
   assets/css/main.css
   assets/js/app.js
+  assets/js/analytics-config.js   Sheet/Apps Script URL (empty = disabled)
   assets/img/              fish photographs + reference diagram
+  google-apps-script/Code.gs      optional class-records backend
   tools/marker.html        offline grid-marker reference tool
 ```
 
 ## Student workflow
 
 1. Pick a specimen from **SPECIMEN**.
-2. Enter your name in **STUDENT** (it is printed on downloaded reports and remembered by the browser).
+2. On the first visit of a session, enter your name in the prompt (or choose **ANONYMOUS**). It is printed on downloaded reports and can still be edited in **STUDENT**.
 3. Click a measurement row (or press keys `1`–`8`), then click its two landmarks.
 4. **REPORT ↓** downloads a PNG report: your name, the fish photo with every graded marking (student lines plus the correct key when reveal is on), and a measurement/score table.
 
@@ -99,6 +101,31 @@ Double-click `tools/marker.html` — no server or install needed (works from `fi
 - **COPY FOR AI** — text report of all marker coordinates and pairs
 - **COPY JSON** — machine-readable coordinates
 - **OPEN EXISTING SPECIMEN** — quick-loads the repo's fish images
+
+## Class records & visitor count (optional)
+
+The site can append visits and report downloads to your private Google Sheet and show aggregate counts in a bottom-left chip. It is **disabled** while `assets/js/analytics-config.js` has an empty `url`; the site works normally without it.
+
+1. Create a Google Sheet.
+2. **Extensions → Apps Script**, paste `google-apps-script/Code.gs`, save.
+3. Run `setup()` once and authorise it (creates `Visits`, `Reports`, `Summary`). If the script cannot find the Sheet in the web app, paste the Sheet ID into `SPREADSHEET_ID` at the top of `Code.gs`.
+4. **Deploy → New deployment → Web app**:
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+5. Copy the `/exec` URL into `assets/js/analytics-config.js` (and the same `token` if you set one in `Code.gs`).
+6. Commit/push.
+
+What is recorded:
+
+- `Visits`: timestamp, session ID, browser ID, name, page — one row per session.
+- `Reports`: timestamp, name, fish, score, tolerance, passed/total, per-measurement JSON — one row per report download.
+- `Summary`: visits, unique browser IDs, reports, average score.
+
+Names stay in the private Sheet. The site only receives counts; the chip shows `VISITS · REPORTS` and never a name. The name prompt appears once per **session**; a refresh keeps the name, a new tab/visit asks again. **ANONYMOUS** is allowed.
+
+**Privacy:** keep the Sheet private, log no IPs, and follow your school's consent/retention rules for student names (especially minors). The web app URL is public, so treat the records as class statistics rather than an official gradebook.
+
+**CORS:** writes use `sendBeacon`/`no-cors` POST; stats use JSONP. If a mobile browser refuses the write, put a tiny Cloudflare Worker proxy in front of the Apps Script URL — still free.
 
 ## Deploy to GitHub Pages
 
