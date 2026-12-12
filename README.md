@@ -28,10 +28,11 @@ morphometrics-lab/
 
 ## Student workflow
 
-1. Pick a specimen from **SPECIMEN**.
-2. On the first visit of a session, enter your name in the prompt (or choose **ANONYMOUS**). It is printed on downloaded reports and can still be edited in **STUDENT**.
+1. The first visit of a session opens a full-page welcome. Enter your name, role and optional institution, or choose **Continue anonymously**. The name is printed on reports; role/institution are saved privately for class records.
+2. Pick a specimen from **SPECIMEN**. The name can still be edited in **STUDENT**.
 3. Click a measurement row (or press keys `1`–`8`), then click its two landmarks.
 4. **REPORT ↓** downloads a PNG report: your name, the fish photo with every graded marking (student lines plus the correct key when reveal is on), and a measurement/score table.
+5. **CONTACT** (top bar or welcome page) opens a message form; messages go to the private Contact sheet.
 
 Only measurements enabled for the selected specimen are listed; the grade denominator uses the enabled measurements that have a key.
 
@@ -102,28 +103,40 @@ Double-click `tools/marker.html` — no server or install needed (works from `fi
 - **COPY JSON** — machine-readable coordinates
 - **OPEN EXISTING SPECIMEN** — quick-loads the repo's fish images
 
-## Class records & visitor count (optional)
+## Welcome page, class records & contact (optional)
 
-The site can append visits and report downloads to your private Google Sheet and show aggregate counts in a bottom-left chip. It is **disabled** while `assets/js/analytics-config.js` has an empty `url`; the site works normally without it.
+The first visit of a session shows a full-page welcome. It collects **Name**, **Role**, optional **Institution**, and offers **Continue anonymously**. The name appears on reports; role/institution are saved privately for class records. A **CONTACT** button is in the top bar and on the welcome page.
+
+The site can append visits, report downloads and contact messages to a private Google Sheet and show aggregate counts in a bottom-left chip. It is **disabled** while `assets/js/analytics-config.js` has an empty `url`.
 
 1. Create a Google Sheet.
 2. **Extensions → Apps Script**, paste `google-apps-script/Code.gs`, save.
-3. Run `setup()` once and authorise it (creates `Visits`, `Reports`, `Summary`). If the script cannot find the Sheet in the web app, paste the Sheet ID into `SPREADSHEET_ID` at the top of `Code.gs`.
+3. Run `setup()` once and authorise it (creates `Visits`, `Reports`, `Contact`, `Summary`). When prompted, authorise the new `MailApp` scope so contact notifications can be sent. If updating from the earlier version, run `setup()` again — the Sheet is empty, so the headers update safely. If the web app cannot find the Sheet, paste its ID into `SPREADSHEET_ID`.
 4. **Deploy → New deployment → Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone**
-5. Copy the `/exec` URL into `assets/js/analytics-config.js` (and the same `token` if you set one in `Code.gs`).
+5. Copy the `/exec` URL into `assets/js/analytics-config.js`. The token is optional; leave both blank if you are not using one.
 6. Commit/push.
+7. Later edits to `Code.gs`: use **Manage deployments → Edit → New version** to keep the same URL, and rerun `setup()` when the sheet columns change.
 
 What is recorded:
 
-- `Visits`: timestamp, session ID, browser ID, name, page — one row per session.
-- `Reports`: timestamp, name, fish, score, tolerance, passed/total, per-measurement JSON — one row per report download.
-- `Summary`: visits, unique browser IDs, reports, average score.
+- `Visits`: timestamp, session ID, browser ID, name, role, institution, page — one row per session.
+- `Reports`: timestamp, name, fish, score, tolerance, passed/total, per-measurement JSON — one row per report download. Join to `Visits` by session/student ID for role/institution.
+- `Contact`: timestamp, name, email, message, status `New` — one row per contact form.
+- `Summary`: visits, unique browser IDs, reports, average score, messages.
 
-Names stay in the private Sheet. The site only receives counts; the chip shows `VISITS · REPORTS` and never a name. The name prompt appears once per **session**; a refresh keeps the name, a new tab/visit asks again. **ANONYMOUS** is allowed.
+**Contact email:** `NOTIFY_EMAIL` at the top of `Code.gs` is set to `johnmerston@psgcas.ac.in`. Each message saves a row and emails you; the email’s reply-to is the sender. Free consumer quota is about **100 emails/day**; set `NOTIFY_EMAIL = ""` to disable. The row is saved even if the email fails. A honeypot and one-per-minute limit reduce spam, but the endpoint is public.
 
-**Privacy:** keep the Sheet private, log no IPs, and follow your school's consent/retention rules for student names (especially minors). The web app URL is public, so treat the records as class statistics rather than an official gradebook.
+**Welcome/contact behaviour:**
+
+- The welcome appears once per **session**; a refresh keeps the profile, a new tab/visit asks again.
+- **Continue anonymously** skips name/role/institution.
+- Contact is available from the welcome and the top-bar **CONTACT** button.
+- The client only enables contact after the backend reports **version 2** (the new `Code.gs`). If you see “Contact is being updated”, the Apps Script deployment is still the old version — paste the new `Code.gs`, run `setup()`, and deploy a new version.
+- The thank-you is optimistic (`no-cors`); the Sheet row and email are the real confirmation. Names/emails never come back to the public site.
+
+**Privacy:** keep the Sheet private, log no IPs, and follow your school's consent/retention rules for student names and contact emails (especially minors). The web app URL is public, so treat the records as class statistics rather than an official gradebook.
 
 **CORS:** writes use `sendBeacon`/`no-cors` POST; stats use JSONP. If a mobile browser refuses the write, put a tiny Cloudflare Worker proxy in front of the Apps Script URL — still free.
 

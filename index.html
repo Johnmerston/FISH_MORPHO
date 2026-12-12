@@ -23,6 +23,7 @@
     <div class="score mono" id="scoreBox">--/--</div>
     <button class="btn" id="refBtn">REFERENCE</button>
     <button class="btn" id="reportBtn" title="Download a PNG report of this specimen">REPORT &#8595;</button>
+    <button class="btn" id="contactBtn">CONTACT</button>
     <button class="btn" id="modeBtn">TEACHER</button>
   </div>
 </header>
@@ -160,19 +161,105 @@
 
 <div class="toast mono" id="toast" hidden></div>
 
-<div class="modal name-modal" id="nameModal" hidden>
-  <form class="name-card" id="nameForm" autocomplete="off">
-    <div class="name-kicker mono">MORPHOMETRICS LAB</div>
-    <h1>What's your name?</h1>
-    <p class="name-sub">It will appear on your report. Only anonymous counts are shown on the site.</p>
-    <label class="visually-hidden" for="nameInput">Your name</label>
-    <input id="nameInput" name="name" type="text" maxlength="60" placeholder="Your name" autocomplete="name" required>
-    <div class="name-actions">
-      <button class="btn primary" type="submit">START</button>
-      <button class="btn" type="button" id="anonBtn">ANONYMOUS</button>
+<div class="welcome" id="welcomeScreen" hidden>
+  <div class="welcome-top">
+    <div>
+      <div class="brand-name">MORPHOMETRICS LAB</div>
+      <div class="brand-sub">fish landmark measurement trainer</div>
     </div>
-    <p class="name-privacy mono">Your name is printed on your report. When class records are enabled it is saved privately for your teacher; it is never shown publicly.</p>
-  </form>
+  </div>
+
+  <div class="welcome-wrap">
+    <div id="welcomeMain">
+      <section class="welcome-copy">
+        <div class="welcome-kicker mono">WELCOME</div>
+        <h1>Welcome to Fish Morphology!</h1>
+        <p>Explore the fascinating world of fish diversity through an interactive collection of morphological features, identification characteristics and visual references.</p>
+        <p>Whether you are a student, researcher, educator or simply curious about aquatic biodiversity, this resource is designed to make fish identification and morphological learning more accessible.</p>
+
+        <div class="welcome-rule"></div>
+        <h2>Before you begin...</h2>
+        <p>We would appreciate knowing a little about our visitors.</p>
+
+        <div class="welcome-contact">
+          <p class="mono small dim">Have a question, suggestion or collaboration opportunity?</p>
+          <button class="btn" id="welcomeContactBtn" type="button">CONTACT US</button>
+        </div>
+      </section>
+
+      <section class="welcome-panel">
+        <form class="welcome-card" id="welcomeForm" novalidate>
+          <div class="welcome-card-title mono">VISITOR DETAILS</div>
+
+          <label class="field">YOUR NAME
+            <input id="welcomeName" type="text" maxlength="60" autocomplete="name" placeholder="Enter your name">
+          </label>
+
+          <label class="field">YOU ARE A...
+            <select id="welcomeRole">
+              <option value="">Select...</option>
+              <option value="Student">Student</option>
+              <option value="Research Scholar">Research Scholar</option>
+              <option value="Faculty">Faculty</option>
+              <option value="Researcher">Researcher</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+
+          <label class="field">INSTITUTION (OPTIONAL)
+            <input id="welcomeInstitution" type="text" maxlength="120" autocomplete="organization" placeholder="Enter your institution">
+          </label>
+
+          <div class="welcome-error mono" id="welcomeError" role="alert"></div>
+          <button class="btn primary" type="submit">CONTINUE TO WEBSITE</button>
+          <button class="btn link" type="button" id="welcomeAnonBtn">CONTINUE ANONYMOUSLY</button>
+          <p class="welcome-privacy mono">Your information will be used solely for understanding website usage and improving this educational resource. Your contact email is used only to reply. Nothing is shown publicly. You can also choose to stay anonymous.</p>
+        </form>
+      </section>
+    </div>
+
+    <div id="contactView" hidden>
+      <section class="welcome-copy">
+        <div class="welcome-kicker mono">CONTACT</div>
+        <h1>Contact Us</h1>
+        <p>Have a question, suggestion or collaboration opportunity? Send a message and we'll get back to you.</p>
+        <button class="btn" id="contactBackBtn" type="button">BACK</button>
+      </section>
+
+      <section class="welcome-panel">
+        <form class="welcome-card" id="contactForm" novalidate>
+          <div class="welcome-card-title mono">SEND A MESSAGE</div>
+
+          <label class="field">NAME (OPTIONAL)
+            <input id="contactName" type="text" maxlength="60" autocomplete="name" placeholder="Your name">
+          </label>
+
+          <label class="field">EMAIL
+            <input id="contactEmail" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com">
+          </label>
+
+          <label class="field">MESSAGE
+            <textarea id="contactMessage" maxlength="4000" rows="5" placeholder="How can we help?"></textarea>
+          </label>
+
+          <input id="contactWebsite" class="honeypot" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+          <div class="welcome-error mono" id="contactError" role="alert"></div>
+          <button class="btn primary" type="submit" id="contactSendBtn">SEND MESSAGE</button>
+          <p class="welcome-privacy mono">Your email is used only to reply. It is never shown publicly.</p>
+        </form>
+
+        <div class="welcome-card contact-thanks" id="contactThanks" hidden>
+          <div class="welcome-card-title mono">MESSAGE SENT</div>
+          <h2>Thank you.</h2>
+          <p>Your message has been recorded. We'll get back to you at the email you provided.</p>
+          <button class="btn" id="contactDoneBtn" type="button">BACK TO WEBSITE</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="welcome-foot mono">MORPHOMETRICS LAB &middot; educational resource</div>
 </div>
 
 <script src="assets/js/analytics-config.js"></script>

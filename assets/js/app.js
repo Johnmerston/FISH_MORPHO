@@ -26,10 +26,14 @@
 
   const SS = {
     student: "ml.student",
+    role: "ml.role",
+    institution: "ml.institution",
+    profile: "ml.profileV2",
     visit: "ml.visitLogged",
     session: "ml.sessionId",
     stats: "ml.stats",
-    statsAt: "ml.statsAt"
+    statsAt: "ml.statsAt",
+    contactAt: "ml.contactAt"
   };
 
   const ANALYTICS = window.ML_ANALYTICS || {};
@@ -41,10 +45,27 @@
     fishSelect: $("fishSelect"),
     studentInput: $("studentName"),
     reportBtn: $("reportBtn"),
-    nameModal: $("nameModal"),
-    nameForm: $("nameForm"),
-    nameInput: $("nameInput"),
-    anonBtn: $("anonBtn"),
+    welcomeScreen: $("welcomeScreen"),
+    welcomeMain: $("welcomeMain"),
+    welcomeForm: $("welcomeForm"),
+    welcomeName: $("welcomeName"),
+    welcomeRole: $("welcomeRole"),
+    welcomeInstitution: $("welcomeInstitution"),
+    welcomeError: $("welcomeError"),
+    welcomeAnonBtn: $("welcomeAnonBtn"),
+    welcomeContactBtn: $("welcomeContactBtn"),
+    contactBtn: $("contactBtn"),
+    contactView: $("contactView"),
+    contactForm: $("contactForm"),
+    contactName: $("contactName"),
+    contactEmail: $("contactEmail"),
+    contactMessage: $("contactMessage"),
+    contactWebsite: $("contactWebsite"),
+    contactError: $("contactError"),
+    contactSendBtn: $("contactSendBtn"),
+    contactThanks: $("contactThanks"),
+    contactBackBtn: $("contactBackBtn"),
+    contactDoneBtn: $("contactDoneBtn"),
     visitChip: $("visitChip"),
     visitStats: $("visitStats"),
     scoreBox: $("scoreBox"),
@@ -108,8 +129,12 @@
   let saveTimer = null;
   let uploads = new Map(); // fish id -> { name, type, bytes, url }
   let student = ssGet(SS.student, "");
+  let role = ssGet(SS.role, "");
+  let institution = ssGet(SS.institution, "");
   let sessionId = ssGet(SS.session, "");
   let studentId = lsGet("ml.studentId", "");
+  let backendVersion = 0;
+  let contactReturn = "app";
   let tolerance = lsGet(LS.tol, "normal");
   let reveal = lsGet(LS.reveal, true);
 
@@ -217,6 +242,8 @@
       sessionId,
       studentId,
       name,
+      role,
+      institution,
       page: location.pathname
     });
   }
@@ -261,10 +288,11 @@
   }
 
   function loadAnalyticsStats(force) {
-    if (!analyticsOn() || !student) { if (els.visitChip) els.visitChip.hidden = true; return; }
+    if (!analyticsOn()) { if (els.visitChip) els.visitChip.hidden = true; return; }
     const cached = ssGet(SS.stats, null);
     const at = ssGet(SS.statsAt, 0);
-    if (cached && !force && Date.now() - at < 5 * 60 * 1000) {
+    if (cached && !force && Date.now() - at < 60 * 1000) {
+      backendVersion = Number(cached.version) || 0;
       renderVisitChip(cached);
       return;
     }
@@ -277,6 +305,7 @@
     };
     window.__mlStats = data => {
       if (data && typeof data === "object") {
+        backendVersion = Number(data.version) || 0;
         ssSet(SS.stats, data);
         ssSet(SS.statsAt, Date.now());
         renderVisitChip(data);
@@ -292,36 +321,162 @@
     setTimeout(cleanup, 8000);
   }
 
-  function showNameModal() {
-    if (!els.nameModal) return;
-    els.nameModal.hidden = false;
-    document.body.classList.add("name-open");
-    setTimeout(() => { try { els.nameInput.focus(); } catch (e) {} }, 30);
+  function clearWelcomeError() {
+    if (els.welcomeError) els.welcomeError.textContent = "";
   }
 
-  function hideNameModal() {
-    if (!els.nameModal) return;
-    els.nameModal.hidden = true;
-    document.body.classList.remove("name-open");
+  function setAppInert(on) {
+    const top = document.querySelector(".topbar");
+    const main = document.querySelector(".layout");
+    if (top) top.inert = !!on;
+    if (main) main.inert = !!on;
   }
 
-  function applyStudent(name, log) {
-    const v = String(name || "").trim().slice(0, 60);
-    if (!v) return false;
-    student = v;
-    ssSet(SS.student, v);
-    if (els.studentInput) els.studentInput.value = v;
-    hideNameModal();
-    if (log) logVisit(v);
+  function showWelcome() {
+    if (!els.welcomeScreen) return;
+    els.welcomeScreen.hidden = false;
+    document.body.classList.add("welcome-open");
+    setAppInert(true);
+    els.welcomeMain.hidden = false;
+    els.contactView.hidden = true;
+    els.welcomeName.value = student && student !== "Anonymous" ? student : "";
+    els.welcomeRole.value = role || "";
+    els.welcomeInstitution.value = institution || "";
+    clearWelcomeError();
+    els.welcomeScreen.scrollTop = 0;
+    setTimeout(() => { try { els.welcomeName.focus(); } catch (e) {} }, 40);
+  }
+
+  function hideWelcome() {
+    if (!els.welcomeScreen) return;
+    els.welcomeScreen.hidden = true;
+    document.body.classList.remove("welcome-open");
+    setAppInert(false);
+  }
+
+  function showContact(from) {
+    if (!els.welcomeScreen) return;
+    contactReturn = from || "app";
+    els.welcomeScreen.hidden = false;
+    document.body.classList.add("welcome-open");
+    setAppInert(true);
+    els.welcomeMain.hidden = true;
+    els.contactView.hidden = false;
+    els.contactForm.hidden = false;
+    els.contactThanks.hidden = true;
+    els.contactName.value = student && student !== "Anonymous" ? student : "";
+    els.contactEmail.value = "";
+    els.contactMessage.value = "";
+    els.contactWebsite.value = "";
+    els.contactError.textContent = "";
+    els.contactSendBtn.disabled = false;
+    els.contactBackBtn.textContent = contactReturn === "welcome" ? "BACK" : "BACK TO WEBSITE";
+    els.contactDoneBtn.textContent = contactReturn === "welcome" ? "BACK TO WELCOME" : "BACK TO WEBSITE";
+    els.welcomeScreen.scrollTop = 0;
+    setTimeout(() => { try { els.contactEmail.focus(); } catch (e) {} }, 40);
+    loadAnalyticsStats(true);
+  }
+
+  function backFromContact() {
+    if (contactReturn === "welcome") showWelcome();
+    else hideWelcome();
+  }
+
+  function applyProfile(name, roleVal, institutionVal) {
+    const n = String(name || "").trim().slice(0, 60);
+    if (!n) return false;
+    student = n;
+    role = String(roleVal || "").trim().slice(0, 40);
+    institution = String(institutionVal || "").trim().slice(0, 120);
+    ssSet(SS.student, student);
+    ssSet(SS.role, role);
+    ssSet(SS.institution, institution);
+    ssSet(SS.profile, 2);
+    if (els.studentInput) els.studentInput.value = student;
+    hideWelcome();
+    logVisit(student);
     loadAnalyticsStats(false);
     return true;
   }
 
-  function submitName(e) {
+  function submitWelcome(e) {
     e.preventDefault();
-    const v = String(els.nameInput.value || "").trim();
-    if (!v) { els.nameInput.focus(); return; }
-    applyStudent(v, true);
+    if (!els.welcomeForm) return;
+    clearWelcomeError();
+    const name = String(els.welcomeName.value || "").trim();
+    const roleVal = String(els.welcomeRole.value || "");
+    if (!name) {
+      els.welcomeError.textContent = "Please enter your name, or continue anonymously.";
+      els.welcomeName.focus();
+      return;
+    }
+    if (!roleVal) {
+      els.welcomeError.textContent = "Please select who you are.";
+      els.welcomeRole.focus();
+      return;
+    }
+    applyProfile(name, roleVal, els.welcomeInstitution.value);
+  }
+
+  function submitAnonymous() {
+    applyProfile("Anonymous", "", "");
+  }
+
+  function submitContact(e) {
+    e.preventDefault();
+    if (!els.contactForm) return;
+    els.contactError.textContent = "";
+    const name = String(els.contactName.value || "").trim();
+    const email = String(els.contactEmail.value || "").trim();
+    const message = String(els.contactMessage.value || "").trim();
+
+    // Honeypot: pretend success, send nothing.
+    if (String(els.contactWebsite.value || "").trim()) {
+      els.contactForm.hidden = true;
+      els.contactThanks.hidden = false;
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      els.contactError.textContent = "Please enter a valid email address.";
+      els.contactEmail.focus();
+      return;
+    }
+    if (message.length < 5) {
+      els.contactError.textContent = "Please write a message.";
+      els.contactMessage.focus();
+      return;
+    }
+    if (!analyticsOn()) {
+      els.contactError.textContent = "Contact is not available yet. Please try again later.";
+      return;
+    }
+    if (backendVersion < 2) {
+      els.contactError.textContent = "Contact is being updated. Please try again in a minute.";
+      loadAnalyticsStats(true);
+      return;
+    }
+    const last = Number(ssGet(SS.contactAt, 0)) || 0;
+    if (Date.now() - last < 60000) {
+      els.contactError.textContent = "Please wait a moment before sending another message.";
+      return;
+    }
+    ssSet(SS.contactAt, Date.now());
+
+    sendAnalytics({
+      action: "contact",
+      sessionId,
+      studentId,
+      name: name || (student !== "Anonymous" ? student : ""),
+      email,
+      message,
+      role,
+      institution,
+      page: location.pathname
+    });
+
+    els.contactForm.hidden = true;
+    els.contactThanks.hidden = false;
+    try { els.contactThanks.scrollIntoView({ block: "nearest" }); } catch (e) {}
   }
 
   function tols(trueLen) {
@@ -1655,8 +1810,13 @@
       if (student.trim()) loadAnalyticsStats(false);
     });
 
-    if (els.nameForm) els.nameForm.addEventListener("submit", submitName);
-    if (els.anonBtn) els.anonBtn.addEventListener("click", () => applyStudent("Anonymous", true));
+    if (els.welcomeForm) els.welcomeForm.addEventListener("submit", submitWelcome);
+    if (els.welcomeAnonBtn) els.welcomeAnonBtn.addEventListener("click", submitAnonymous);
+    if (els.welcomeContactBtn) els.welcomeContactBtn.addEventListener("click", () => showContact("welcome"));
+    if (els.contactBtn) els.contactBtn.addEventListener("click", () => showContact("app"));
+    if (els.contactForm) els.contactForm.addEventListener("submit", submitContact);
+    if (els.contactBackBtn) els.contactBackBtn.addEventListener("click", backFromContact);
+    if (els.contactDoneBtn) els.contactDoneBtn.addEventListener("click", backFromContact);
 
     els.tolSel.addEventListener("change", () => {
       tolerance = els.tolSel.value;
@@ -1745,7 +1905,7 @@
 
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
-        if (els.nameModal && !els.nameModal.hidden) return;
+        if (els.welcomeScreen && !els.welcomeScreen.hidden) return;
         if (!els.refModal.hidden) { els.refModal.hidden = true; return; }
         if (e.target.closest && e.target.closest("input, textarea, select")) return;
         clearAttempt();
@@ -1770,16 +1930,20 @@
     bind();
     ensureIds();
     lsDel("ml.student");
+    const profileV = Number(ssGet(SS.profile, 0)) || 0;
     student = ssGet(SS.student, "");
+    role = ssGet(SS.role, "");
+    institution = ssGet(SS.institution, "");
     els.tolSel.value = tolerance;
     els.revealChk.checked = reveal;
     els.studentInput.value = student;
     setTab("meas");
-    if (student) {
-      hideNameModal();
-      loadAnalyticsStats(false);
+    loadAnalyticsStats(false);
+    if (student && profileV === 2) {
+      hideWelcome();
     } else {
-      showNameModal();
+      if (student) ssDel(SS.visit);
+      showWelcome();
     }
 
     let res;
